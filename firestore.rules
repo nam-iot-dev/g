@@ -1,0 +1,344 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidListItem(listVal, idx, maxItemLen) {
+      return listVal.size() <= idx || (listVal[idx] is string && listVal[idx].size() <= maxItemLen);
+    }
+
+    function isValidStringList(data, field, maxCount, maxItemLen) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxCount &&
+        isValidListItem(data[field], 0, maxItemLen) &&
+        isValidListItem(data[field], 1, maxItemLen) &&
+        isValidListItem(data[field], 2, maxItemLen) &&
+        isValidListItem(data[field], 3, maxItemLen) &&
+        isValidListItem(data[field], 4, maxItemLen) &&
+        isValidListItem(data[field], 5, maxItemLen)
+      );
+    }
+
+    function isValidExamOptions(listVal) {
+      return listVal is list &&
+        listVal.size() >= 2 &&
+        listVal.size() <= 4 &&
+        isValidListItem(listVal, 0, 180) &&
+        isValidListItem(listVal, 1, 180) &&
+        isValidListItem(listVal, 2, 180) &&
+        isValidListItem(listVal, 3, 180);
+    }
+
+    // UserProfile validation blueprint
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL',
+          'settings', 'progress', 'reviewStats', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        isValidOptionalString(data, 'email', 200) &&
+        isValidOptionalString(data, 'displayName', 120) &&
+        isValidOptionalString(data, 'photoURL', 500) &&
+        (!('settings' in data) || data.settings is map) &&
+        (!('progress' in data) || data.progress is map) &&
+        (!('reviewStats' in data) || data.reviewStats is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Wordbook validation blueprint
+    function isValidWordbook(data, userId, wordbookId) {
+      return data.keys().hasAll(['id', 'ownerId', 'nameVi', 'descriptionVi', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'nameVi', 'descriptionVi', 'isDefault', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && data.id == wordbookId &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.nameVi is string && data.nameVi.size() >= 1 && data.nameVi.size() <= 80 &&
+        data.descriptionVi is string && data.descriptionVi.size() <= 200 &&
+        (!('isDefault' in data) || data.isDefault is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // VocabCard validation blueprint
+    function isValidVocabCard(data, userId, cardId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'lang', 'word', 'phonetic',
+          'meaningVi', 'exampleEn', 'exampleVi', 'addedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'lang', 'word', 'phonetic', 'partOfSpeech',
+          'meaningVi', 'exampleEn', 'exampleVi', 'synonyms', 'collocations',
+          'notes', 'imageUrl', 'wordbookId', 'sourceType', 'sourceTitle',
+          'addedAt', 'fsrs', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == cardId &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.lang in ['en', 'zh'] &&
+        data.word is string && data.word.size() >= 1 && data.word.size() <= 120 &&
+        data.phonetic is string && data.phonetic.size() <= 120 &&
+        isValidOptionalString(data, 'partOfSpeech', 40) &&
+        data.meaningVi is string && data.meaningVi.size() >= 1 && data.meaningVi.size() <= 240 &&
+        data.exampleEn is string && data.exampleEn.size() <= 320 &&
+        data.exampleVi is string && data.exampleVi.size() <= 320 &&
+        isValidStringList(data, 'synonyms', 6, 80) &&
+        isValidStringList(data, 'collocations', 6, 100) &&
+        isValidOptionalString(data, 'notes', 500) &&
+        isValidOptionalString(data, 'imageUrl', 2048) &&
+        (!('wordbookId' in data) || isValidId(data.wordbookId)) &&
+        (!('sourceType' in data) || data.sourceType in ['camera', 'video', 'reading', 'lesson', 'lookup', 'csv', 'wordstore', 'extension']) &&
+        isValidOptionalString(data, 'sourceTitle', 120) &&
+        data.addedAt is string && data.addedAt.size() <= 40 &&
+        (!('fsrs' in data) || data.fsrs is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ExtensionCapture validation blueprint
+    function isValidExtensionCapture(data, userId, captureId) {
+      return data.keys().hasAll(['id', 'ownerId', 'word', 'meaningVi', 'savedToDeck', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'word', 'phonetic', 'partOfSpeech',
+          'meaningVi', 'exampleEn', 'exampleVi', 'sourceUrl', 'sourceTitle',
+          'savedToDeck', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == captureId &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.word is string && data.word.size() >= 1 && data.word.size() <= 120 &&
+        isValidOptionalString(data, 'phonetic', 120) &&
+        isValidOptionalString(data, 'partOfSpeech', 40) &&
+        data.meaningVi is string && data.meaningVi.size() >= 1 && data.meaningVi.size() <= 240 &&
+        isValidOptionalString(data, 'exampleEn', 320) &&
+        isValidOptionalString(data, 'exampleVi', 320) &&
+        isValidOptionalString(data, 'sourceUrl', 500) &&
+        isValidOptionalString(data, 'sourceTitle', 140) &&
+        data.savedToDeck is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ExamResult validation blueprint
+    function isValidExamResult(data, userId, examId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'track', 'trackTitleVi', 'correctCount',
+          'totalQuestions', 'scorePercent', 'estimatedBandOrLevel',
+          'durationSec', 'completedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'track', 'trackTitleVi', 'correctCount',
+          'totalQuestions', 'scorePercent', 'estimatedBandOrLevel',
+          'durationSec', 'completedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == examId &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.track in ['office-toeic', 'ielts-academic', 'mixed-cefr'] &&
+        data.trackTitleVi is string && data.trackTitleVi.size() >= 1 && data.trackTitleVi.size() <= 120 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 100 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100 &&
+        data.correctCount <= data.totalQuestions &&
+        data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+        data.estimatedBandOrLevel is string && data.estimatedBandOrLevel.size() >= 1 && data.estimatedBandOrLevel.size() <= 40 &&
+        data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 7200 &&
+        data.completedAt is string && data.completedAt.size() >= 1 && data.completedAt.size() <= 40 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // MistakeItem validation blueprint
+    function isValidMistakeItem(data, userId, mistakeId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'track', 'skill', 'promptVi',
+          'passageOrScriptEn', 'questionEn', 'options', 'correctIndex',
+          'lastWrongIndex', 'explanationVi', 'wrongCount', 'resolved',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'track', 'skill', 'promptVi',
+          'passageOrScriptEn', 'questionEn', 'options', 'correctIndex',
+          'lastWrongIndex', 'explanationVi', 'wrongCount', 'resolved',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == mistakeId &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.track in ['office-toeic', 'ielts-academic', 'mixed-cefr'] &&
+        data.skill in ['listening', 'grammar', 'reading'] &&
+        data.promptVi is string && data.promptVi.size() >= 1 && data.promptVi.size() <= 180 &&
+        data.passageOrScriptEn is string && data.passageOrScriptEn.size() <= 900 &&
+        data.questionEn is string && data.questionEn.size() >= 1 && data.questionEn.size() <= 360 &&
+        isValidExamOptions(data.options) &&
+        data.correctIndex is int && data.correctIndex >= 0 && data.correctIndex < data.options.size() &&
+        data.lastWrongIndex is int && data.lastWrongIndex >= 0 && data.lastWrongIndex < data.options.size() &&
+        data.explanationVi is string && data.explanationVi.size() <= 500 &&
+        data.wrongCount is int && data.wrongCount >= 1 && data.wrongCount <= 999 &&
+        data.resolved is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Connection test healthcheck doc (read-only)
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow write: if false;
+    }
+
+    // Private User Profile
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'photoURL', 'settings', 'progress', 'reviewStats', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /wordbooks/{wordbookId} {
+        allow get: if isValidId(userId) && isValidId(wordbookId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) &&
+          isValidId(wordbookId) &&
+          isOwner(userId) &&
+          isValidWordbook(incoming(), userId, wordbookId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(wordbookId) &&
+          isOwner(userId) &&
+          isValidWordbook(incoming(), userId, wordbookId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nameVi', 'descriptionVi', 'isDefault', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(wordbookId) && isOwner(userId);
+      }
+
+      match /cards/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) &&
+          isValidId(cardId) &&
+          isOwner(userId) &&
+          isValidVocabCard(incoming(), userId, cardId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(cardId) &&
+          isOwner(userId) &&
+          isValidVocabCard(incoming(), userId, cardId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'word', 'phonetic', 'partOfSpeech', 'meaningVi', 'exampleEn', 'exampleVi',
+            'synonyms', 'collocations', 'notes', 'imageUrl', 'wordbookId',
+            'sourceType', 'sourceTitle', 'fsrs', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+      }
+
+      match /extensionCaptures/{captureId} {
+        allow get: if isValidId(userId) && isValidId(captureId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) &&
+          isValidId(captureId) &&
+          isOwner(userId) &&
+          isValidExtensionCapture(incoming(), userId, captureId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(captureId) &&
+          isOwner(userId) &&
+          isValidExtensionCapture(incoming(), userId, captureId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['savedToDeck', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(captureId) && isOwner(userId);
+      }
+
+      match /examResults/{examId} {
+        allow get: if isValidId(userId) && isValidId(examId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) &&
+          isValidId(examId) &&
+          isOwner(userId) &&
+          isValidExamResult(incoming(), userId, examId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(examId) && isOwner(userId);
+      }
+
+      match /mistakes/{mistakeId} {
+        allow get: if isValidId(userId) && isValidId(mistakeId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+        allow create: if isValidId(userId) &&
+          isValidId(mistakeId) &&
+          isOwner(userId) &&
+          isValidMistakeItem(incoming(), userId, mistakeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(mistakeId) &&
+          isOwner(userId) &&
+          isValidMistakeItem(incoming(), userId, mistakeId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'lastWrongIndex', 'wrongCount', 'resolved', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(mistakeId) && isOwner(userId);
+      }
+    }
+  }
+}

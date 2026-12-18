@@ -1,0 +1,406 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private learner profile, settings, daily review counters, and gamification progress.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "settings": {
+          "type": "object"
+        },
+        "progress": {
+          "type": "object"
+        },
+        "reviewStats": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "createdAt", "updatedAt"]
+    },
+    "Wordbook": {
+      "title": "Wordbook",
+      "description": "User vocabulary notebook for grouping FSRS cards by context.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameVi": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "descriptionVi": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "nameVi", "descriptionVi", "createdAt", "updatedAt"]
+    },
+    "VocabCard": {
+      "title": "VocabCard",
+      "description": "Saved English/Chinese vocabulary flashcard with IPA, context sentence, and FSRS snapshot.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["en", "zh"]
+        },
+        "word": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phonetic": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "partOfSpeech": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "meaningVi": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "exampleEn": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "exampleVi": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "synonyms": {
+          "type": "array"
+        },
+        "collocations": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "wordbookId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["camera", "video", "reading", "lesson", "lookup", "csv", "wordstore", "extension"]
+        },
+        "sourceTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "addedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "fsrs": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "lang", "word", "phonetic", "meaningVi", "exampleEn", "exampleVi", "addedAt", "createdAt", "updatedAt"]
+    },
+    "ExtensionCapture": {
+      "title": "ExtensionCapture",
+      "description": "Vocabulary captured from Chrome Extension or live web lookup awaiting or synced into user deck.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "word": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phonetic": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "partOfSpeech": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "meaningVi": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "exampleEn": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "exampleVi": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "sourceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "sourceTitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "savedToDeck": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "word", "meaningVi", "savedToDeck", "createdAt", "updatedAt"]
+    },
+    "ExamResult": {
+      "title": "ExamResult",
+      "description": "Completed timed mock exam attempt summary synced across sessions.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "track": {
+          "type": "string",
+          "enum": ["office-toeic", "ielts-academic", "mixed-cefr"]
+        },
+        "trackTitleVi": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "correctCount": {
+          "type": "integer"
+        },
+        "totalQuestions": {
+          "type": "integer"
+        },
+        "scorePercent": {
+          "type": "integer"
+        },
+        "estimatedBandOrLevel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "durationSec": {
+          "type": "integer"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "track",
+        "trackTitleVi",
+        "correctCount",
+        "totalQuestions",
+        "scorePercent",
+        "estimatedBandOrLevel",
+        "durationSec",
+        "completedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MistakeItem": {
+      "title": "MistakeItem",
+      "description": "Wrong mock exam question stored in the learner mistake notebook until resolved.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "track": {
+          "type": "string",
+          "enum": ["office-toeic", "ielts-academic", "mixed-cefr"]
+        },
+        "skill": {
+          "type": "string",
+          "enum": ["listening", "grammar", "reading"]
+        },
+        "promptVi": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "passageOrScriptEn": {
+          "type": "string",
+          "maxLength": 900
+        },
+        "questionEn": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "options": {
+          "type": "array"
+        },
+        "correctIndex": {
+          "type": "integer"
+        },
+        "lastWrongIndex": {
+          "type": "integer"
+        },
+        "explanationVi": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "wrongCount": {
+          "type": "integer"
+        },
+        "resolved": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "track",
+        "skill",
+        "promptVi",
+        "passageOrScriptEn",
+        "questionEn",
+        "options",
+        "correctIndex",
+        "lastWrongIndex",
+        "explanationVi",
+        "wrongCount",
+        "resolved",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated learner profile, preferences, XP/streak progress, and review stats."
+    },
+    "/users/{userId}/wordbooks/{wordbookId}": {
+      "schema": { "$ref": "#/entities/Wordbook" },
+      "description": "User-owned vocabulary notebooks synced across web and Chrome extension."
+    },
+    "/users/{userId}/cards/{cardId}": {
+      "schema": { "$ref": "#/entities/VocabCard" },
+      "description": "User-owned FSRS flashcards synced in real time."
+    },
+    "/users/{userId}/extensionCaptures/{captureId}": {
+      "schema": { "$ref": "#/entities/ExtensionCapture" },
+      "description": "Words captured via browser extension or inline web lookup."
+    },
+    "/users/{userId}/examResults/{examId}": {
+      "schema": { "$ref": "#/entities/ExamResult" },
+      "description": "Owner-isolated history of completed mock exams."
+    },
+    "/users/{userId}/mistakes/{mistakeId}": {
+      "schema": { "$ref": "#/entities/MistakeItem" },
+      "description": "Owner-isolated smart mistake notebook entries for targeted re-drilling."
+    }
+  }
+}

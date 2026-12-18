@@ -1,0 +1,62 @@
+import type { VocabCard } from '../types/card';
+import { createInitialFsrsState } from '../utils/fsrsLogic';
+
+export function buildInitialSampleCards(now: Date = new Date()): VocabCard[] {
+  const initialFsrs = createInitialFsrsState(now);
+  return [
+    {
+      id: 'sample-pen',
+      lang: 'en',
+      word: 'pen',
+      phonetic: '/pen/',
+      meaningVi: 'cái bút bi màu xanh dùng để ghi chép hằng ngày',
+      exampleEn: 'I write notes with a pen.',
+      exampleVi: 'Tôi ghi chú bằng một cái bút.',
+      imageUrl: '/src/assets/images/card_pen_1795845200197.jpg',
+      addedAt: '2026-11-27T09:15:00.000Z',
+      confidence: 0.96,
+      originalWord: 'pen',
+      originalMeaningVi: 'cái bút bi màu xanh dùng để ghi chép hằng ngày',
+      wordbookId: 'wb-camera',
+      sourceType: 'camera',
+      sourceTitle: 'Chụp thực tế',
+      fsrs: initialFsrs,
+    },
+    {
+      id: 'sample-apple',
+      lang: 'en',
+      word: 'apple',
+      phonetic: '/ˈæp.əl/',
+      meaningVi: 'quả táo đỏ tươi giòn ngọt',
+      exampleEn: 'She eats an apple every morning.',
+      exampleVi: 'Cô ấy ăn một quả táo mỗi sáng.',
+      imageUrl: '/src/assets/images/card_apple_1795845200407.jpg',
+      addedAt: '2026-11-26T18:40:00.000Z',
+      confidence: 0.98,
+      originalWord: 'apple',
+      originalMeaningVi: 'quả táo đỏ tươi giòn ngọt',
+      wordbookId: 'wb-camera',
+      sourceType: 'camera',
+      sourceTitle: 'Chụp thực tế',
+      fsrs: initialFsrs,
+    },
+    {
+      id: 'sample-key',
+      lang: 'en',
+      word: 'key',
+      phonetic: '/kiː/',
+      meaningVi: 'chìa khóa nhà bằng đồng',
+      exampleEn: 'Do not forget your house key.',
+      exampleVi: 'Đừng quên chìa khóa nhà của bạn.',
+      imageUrl: '/src/assets/images/card_key_1795845200566.jpg',
+      addedAt: '2026-11-25T14:20:00.000Z',
+      confidence: 0.95,
+      originalWord: 'key',
+      originalMeaningVi: 'chìa khóa nhà bằng đồng',
+      wordbookId: 'wb-camera',
+      sourceType: 'camera',
+      sourceTitle: 'Chụp thực tế',
+      fsrs: initialFsrs,
+    },
+  ];
+}

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LinguaLens eJOY Extension</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="head">
+      <div class="brand">
+        <span class="brand-badge">Aa</span>
+        <div>
+          <div class="brand-title">LinguaLens eJOY</div>
+          <div class="brand-sub">Từ điển · YouTube Dual-Sub · Đồng bộ</div>
+        </div>
+      </div>
+      <span id="sync-badge" class="sync-badge">Chưa kết nối</span>
+    </header>
+
+    <main class="main">
+      <form id="lookup-form" class="lookup-form">
+        <input
+          id="word-input"
+          type="text"
+          placeholder="Nhập từ tiếng Anh để tra..."
+          autocomplete="off"
+        />
+        <button type="submit" class="btn-primary">Tra từ</button>
+      </form>
+
+      <section id="result-box" class="result-box hidden">
+        <div class="result-top">
+          <div>
+            <div id="res-word" class="res-word"></div>
+            <div class="res-meta">
+              <span id="res-ipa" class="res-ipa"></span>
+              <span id="res-pos" class="res-pos"></span>
+            </div>
+          </div>
+          <div class="voice-group">
+            <button id="btn-us" type="button" class="btn-voice">US</button>
+            <button id="btn-uk" type="button" class="btn-voice">UK</button>
+          </div>
+        </div>
+        <div id="res-meaning" class="res-meaning"></div>
+        <div id="res-example-box" class="res-example">
+          <div id="res-ex-en" class="res-ex-en"></div>
+          <div id="res-ex-vi" class="res-ex-vi"></div>
+        </div>
+        <button id="btn-save" type="button" class="btn-save">Lưu vào Sổ từ LinguaLens</button>
+      </section>
+
+      <div id="status-msg" class="status-msg"></div>
+
+      <section id="history-panel" class="history-panel hidden">
+        <div class="history-head">
+          <span class="sync-label">Từ vừa tra gần đây</span>
+          <button id="btn-clear-history" type="button" class="btn-text">Xóa</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+
+      <section class="sync-panel">
+        <label for="token-input" class="sync-label">Mã đồng bộ LinguaLens (dán từ web)</label>
+        <div class="sync-row">
+          <input
+            id="token-input"
+            type="password"
+            placeholder="Dán Sync Key..."
+            autocomplete="off"
+          />
+          <button id="btn-save-token" type="button" class="btn-secondary">Kết nối</button>
+        </div>
+      </section>
+
+      <footer class="quick-links">
+        <button id="open-read-page" type="button" class="btn-link accent">Đọc trang này song ngữ</button>
+        <button id="open-video" type="button" class="btn-link">Video Theater</button>
+        <button id="open-deck" type="button" class="btn-link">Sổ từ vựng</button>
+      </footer>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

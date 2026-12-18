@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "LinguaLens eJOY - Từ điển & Video Song ngữ",
+  "version": "3.0.0",
+  "description": "Tra từ bôi đen trên mọi trang web, nghe phát âm Anh-Mỹ, dịch AI theo ngữ cảnh và đồng bộ 1 chạm về LinguaLens.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "LinguaLens eJOY Dictionary",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": [
+    "storage",
+    "contextMenus",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

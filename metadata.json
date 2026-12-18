@@ -1,0 +1,6 @@
+{
+  "name": "LinguaLens",
+  "description": "Học tiếng Anh qua đồ vật quanh bạn",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
