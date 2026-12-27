@@ -16,6 +16,7 @@ export interface SanitizedExtensionCaptureInput {
   sourceUrl: string;
   sourceTitle: string;
   capturedAt: string;
+  wordbookId?: string;
 }
 
 const VALID_UID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
@@ -112,6 +113,10 @@ export function sanitizeExtensionCapturePayload(
 
   const nowIso = new Date().toISOString();
   const id = `ext-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+  const rawWordbookId =
+    typeof body.wordbookId === 'string' ? body.wordbookId.trim() : '';
+  const wordbookId = /^[a-zA-Z0-9_-]{1,64}$/.test(rawWordbookId) ? rawWordbookId : undefined;
+
   return {
     id,
     word,
@@ -123,5 +128,6 @@ export function sanitizeExtensionCapturePayload(
     sourceUrl: sanitizeHttpUrl(body.sourceUrl),
     sourceTitle: clampString(body.sourceTitle, 140),
     capturedAt: nowIso,
+    ...(wordbookId ? { wordbookId } : {}),
   };
 }

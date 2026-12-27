@@ -59,7 +59,8 @@ interface CaptureConversationPanelProps {
   onClose: () => void;
 }
 
-const LUMI_CHAT_ART = '/assets/mascot/lumi_chat.jpg';
+const LUMI_LIGHT_ART = '/src/assets/images/lumi_companion_light_1797778666238.jpg';
+const LUMI_DARK_ART = '/src/assets/images/lumi_companion_dark_1797778664709.jpg';
 
 export function CaptureConversationPanel({
   context,
@@ -89,9 +90,24 @@ export function CaptureConversationPanel({
   const autoSpeakRef = useRef(autoSpeak);
   autoSpeakRef.current = autoSpeak;
   const speechRate = defaultSpeechSpeed === 'slow' ? 0.72 : 0.95;
+  const speechRateRef = useRef(speechRate);
+  speechRateRef.current = speechRate;
+  const contextRef = useRef(context);
+  contextRef.current = context;
+
+  const contextKey = JSON.stringify([
+    context.mode,
+    context.objectWord,
+    context.meaningVi || '',
+    context.exampleEn || '',
+    context.sceneStoryEn || '',
+    (context.sceneObjects || []).join('|'),
+    context.ocrText || '',
+  ]);
 
   const startConversation = useCallback(
     async (signal?: AbortSignal) => {
+      const ctx = contextRef.current;
       setStarting(true);
       setErrorMsg(null);
       setTurns([]);
@@ -103,14 +119,14 @@ export function CaptureConversationPanel({
           headers: { 'Content-Type': 'application/json' },
           signal,
           body: JSON.stringify({
-            mode: context.mode,
+            mode: ctx.mode,
             action: 'start',
-            objectWord: context.objectWord,
-            meaningVi: context.meaningVi || '',
-            exampleEn: context.exampleEn || '',
-            sceneStoryEn: context.sceneStoryEn || '',
-            sceneObjects: context.sceneObjects || [],
-            ocrText: context.ocrText || '',
+            objectWord: ctx.objectWord,
+            meaningVi: ctx.meaningVi || '',
+            exampleEn: ctx.exampleEn || '',
+            sceneStoryEn: ctx.sceneStoryEn || '',
+            sceneObjects: ctx.sceneObjects || [],
+            ocrText: ctx.ocrText || '',
           }),
         });
         const data = await res.json().catch(() => ({}));
@@ -147,7 +163,7 @@ export function CaptureConversationPanel({
             : [],
         );
         if (autoSpeakRef.current) {
-          speakEnglishWord(firstTurn.textEn, speechRate, { onError: () => undefined });
+          speakEnglishWord(firstTurn.textEn, speechRateRef.current, { onError: () => undefined });
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -158,16 +174,7 @@ export function CaptureConversationPanel({
         }
       }
     },
-    [
-      context.exampleEn,
-      context.meaningVi,
-      context.mode,
-      context.objectWord,
-      context.ocrText,
-      context.sceneObjects,
-      context.sceneStoryEn,
-      speechRate,
-    ],
+    [],
   );
 
   useEffect(() => {
@@ -182,7 +189,7 @@ export function CaptureConversationPanel({
         // Ignore stop cleanup error
       }
     };
-  }, [startConversation]);
+  }, [contextKey, startConversation]);
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -354,29 +361,43 @@ export function CaptureConversationPanel({
     <div
       className={`${
         embedded ? 'w-full' : 'max-w-2xl w-full mx-auto'
-      } studio-card overflow-hidden flex flex-col`}
+      } studio-card rounded-3xl overflow-hidden flex flex-col shadow-sm`}
     >
+      <div
+        aria-hidden="true"
+        className="h-[3px] w-full bg-gradient-to-r from-[#2563EB] via-[#4F46E5] to-[#6366F1] shrink-0"
+      />
+
       {/* Studio Conversation Header with Lumi & Captured Photo Thumbnail */}
-      <div className="px-4 py-3.5 border-b border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="flex items-center -space-x-2 shrink-0">
-            <div className="w-11 h-11 rounded-xl overflow-hidden border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#1E293B]">
+            <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center">
               {!mascotImgFailed ? (
-                <img
-                  src={LUMI_CHAT_ART}
-                  alt="Linh vật Lumi"
-                  referrerPolicy="no-referrer"
-                  onError={() => setMascotImgFailed(true)}
-                  className="w-full h-full object-cover"
-                />
+                <>
+                  <img
+                    src={LUMI_LIGHT_ART}
+                    alt="Linh vật Lumi"
+                    referrerPolicy="no-referrer"
+                    onError={() => setMascotImgFailed(true)}
+                    className="w-full h-full object-contain scale-105 dark:hidden"
+                  />
+                  <img
+                    src={LUMI_DARK_ART}
+                    alt="Linh vật Lumi"
+                    referrerPolicy="no-referrer"
+                    onError={() => setMascotImgFailed(true)}
+                    className="w-full h-full object-contain scale-105 hidden dark:block"
+                  />
+                </>
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-[#2563EB] text-white font-display-serif font-bold text-[16px]">
+                <div className="w-full h-full flex items-center justify-center bg-[#2563EB] text-white font-display-serif font-bold text-[15px]">
                   L
                 </div>
               )}
             </div>
             {context.imageUrl && (
-              <div className="w-11 h-11 rounded-xl overflow-hidden border-2 border-[#FFFFFF] dark:border-[#0F172A] bg-[#F1F5F9] dark:bg-[#1E293B]">
+              <div className="w-9 h-9 rounded-xl overflow-hidden ring-2 ring-[#F8FAFC] dark:ring-[#0F172A] bg-[#F1F5F9] dark:bg-[#1E293B]">
                 <img
                   src={context.imageUrl}
                   alt={context.objectWord}
@@ -387,18 +408,20 @@ export function CaptureConversationPanel({
             )}
           </div>
 
-          <div className="min-w-0">
-            <h2 className="font-display-serif text-[18px] font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate">
-              Trò chuyện cùng Lumi
+          <div className="min-w-0 flex-1 pr-1">
+            <h2 className="font-display-serif text-[16.5px] sm:text-[17.5px] font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate leading-tight">
+              Hội thoại cùng Lumi
             </h2>
-            <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8] truncate">
-              Chủ đề từ ảnh: <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">{context.objectWord}</span>
-              {context.meaningVi ? ` · ${context.meaningVi}` : ''}
+            <p className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8] truncate">
+              <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">{context.objectWord}</span>
+              {context.meaningVi ? (
+                <span className="hidden sm:inline"> · {context.meaningVi}</span>
+              ) : null}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -407,10 +430,11 @@ export function CaptureConversationPanel({
               if (!next) stopSpeaking();
             }}
             aria-pressed={autoSpeak}
+            aria-label={autoSpeak ? 'Tắt tự đọc giọng Lumi' : 'Bật tự đọc giọng Lumi'}
             title={autoSpeak ? 'Tắt tự đọc giọng Lumi' : 'Bật tự đọc giọng Lumi'}
-            className={`min-h-[40px] min-w-[40px] px-2.5 rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+            className={`min-h-[36px] min-w-[36px] rounded-xl border text-[13px] font-semibold inline-flex items-center justify-center cursor-pointer transition-colors ${
               autoSpeak
-                ? 'border-[#2563EB]/35 bg-[#2563EB]/8 dark:bg-[#60A5FA]/12 text-[#2563EB] dark:text-[#60A5FA]'
+                ? 'border-[#2563EB]/30 bg-[#2563EB]/10 dark:bg-[#60A5FA]/15 text-[#2563EB] dark:text-[#60A5FA]'
                 : 'border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#64748B] dark:text-[#94A3B8]'
             }`}
           >
@@ -424,11 +448,12 @@ export function CaptureConversationPanel({
             type="button"
             disabled={starting || sending}
             onClick={() => void startConversation()}
+            aria-label="Hỏi lại từ đầu"
             title="Bắt đầu lượt hỏi mới"
-            className="min-h-[40px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
+            className="min-h-[36px] min-w-[36px] px-2 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-50 transition-colors"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
-            <span>Hỏi lại</span>
+            <span className={embedded ? 'hidden' : 'hidden sm:inline'}>Hỏi lại</span>
           </button>
           <button
             type="button"
@@ -436,10 +461,11 @@ export function CaptureConversationPanel({
               stopSpeaking();
               onClose();
             }}
-            className="min-h-[40px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+            aria-label={closeLabel}
+            className="min-h-[36px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] text-[12.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
           >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>{closeLabel}</span>
+            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className={embedded ? 'hidden sm:inline' : ''}>{closeLabel}</span>
           </button>
         </div>
       </div>
@@ -447,19 +473,27 @@ export function CaptureConversationPanel({
       {/* Live Dialogue Thread */}
       <div
         className={`p-4 space-y-4 ${
-          embedded ? 'max-h-[480px] min-h-[300px]' : 'max-h-[440px] min-h-[260px]'
+          embedded ? 'max-h-[480px] min-h-[290px]' : 'max-h-[440px] min-h-[260px]'
         } overflow-y-auto bg-[#FFFFFF] dark:bg-[#111827]`}
       >
         {starting && (
-          <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl overflow-hidden border border-[var(--border-hairline)] shrink-0 bg-[#F8FAFC] dark:bg-[#1E293B]">
+          <div className="flex items-start gap-2.5">
+            <div className="w-9 h-9 rounded-xl overflow-hidden shrink-0 bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center">
               {!mascotImgFailed ? (
-                <img
-                  src={LUMI_CHAT_ART}
-                  alt="Lumi"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
+                <>
+                  <img
+                    src={LUMI_LIGHT_ART}
+                    alt="Lumi"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain scale-105 dark:hidden"
+                  />
+                  <img
+                    src={LUMI_DARK_ART}
+                    alt="Lumi"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain scale-105 hidden dark:block"
+                  />
+                </>
               ) : (
                 <div className="w-full h-full flex items-center justify-center bg-[#2563EB] text-white font-bold text-[14px]">
                   L
@@ -488,16 +522,24 @@ export function CaptureConversationPanel({
               key={turn.id}
               className={`flex flex-col ${isAi ? 'items-start' : 'items-end'} space-y-2`}
             >
-              <div className={`flex items-end gap-2.5 max-w-[92%] sm:max-w-[85%] ${isAi ? 'flex-row' : 'flex-row-reverse'}`}>
+              <div className={`flex items-end gap-2.5 max-w-[94%] sm:max-w-[88%] ${isAi ? 'flex-row' : 'flex-row-reverse'}`}>
                 {isAi && (
-                  <div className="w-8 h-8 rounded-lg overflow-hidden border border-[var(--border-hairline)] shrink-0 bg-[#F8FAFC] dark:bg-[#1E293B]">
+                  <div className="w-8 h-8 rounded-xl overflow-hidden shrink-0 bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center">
                     {!mascotImgFailed ? (
-                      <img
-                        src={LUMI_CHAT_ART}
-                        alt="Lumi"
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
+                      <>
+                        <img
+                          src={LUMI_LIGHT_ART}
+                          alt="Lumi"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain scale-105 dark:hidden"
+                        />
+                        <img
+                          src={LUMI_DARK_ART}
+                          alt="Lumi"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain scale-105 hidden dark:block"
+                        />
+                      </>
                     ) : (
                       <div className="w-full h-full flex items-center justify-center bg-[#2563EB] text-white font-bold text-[13px]">
                         L
@@ -509,14 +551,14 @@ export function CaptureConversationPanel({
                 <div
                   className={`rounded-2xl px-4 py-3 space-y-2 ${
                     isAi
-                      ? 'bg-[#F8FAFC] dark:bg-[#1E293B] border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9]'
-                      : 'bg-[#2563EB] text-white'
+                      ? 'rounded-bl-sm bg-[#F1F5F9]/90 dark:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9]'
+                      : 'rounded-br-sm bg-[#2563EB] text-white shadow-sm'
                   }`}
                 >
-                  <p className="text-[16px] leading-relaxed font-medium">{turn.textEn}</p>
+                  <p className="text-[15.5px] leading-relaxed font-medium">{turn.textEn}</p>
 
                   {isAi && showVi && turn.textVi && (
-                    <p className="text-[14px] text-[#64748B] dark:text-[#D1D5DB] border-t border-[var(--border-hairline)] pt-2">
+                    <p className="text-[13.5px] text-[#475569] dark:text-[#CBD5E1] border-t border-[#0F172A]/8 dark:border-white/10 pt-2">
                       {turn.textVi}
                     </p>
                   )}
@@ -528,9 +570,9 @@ export function CaptureConversationPanel({
                         onClick={() =>
                           speakEnglishWord(turn.textEn, speechRate, { onError: onNoVoice })
                         }
-                        className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] text-[#2563EB] dark:text-[#60A5FA] text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        className="min-h-[36px] px-3 py-1 rounded-xl bg-[#FFFFFF] dark:bg-[#0F172A] hover:text-[#1D4ED8] text-[#2563EB] dark:text-[#60A5FA] text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
                       >
-                        <Volume2 className="w-4 h-4" aria-hidden="true" />
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Nghe</span>
                       </button>
 
@@ -540,9 +582,9 @@ export function CaptureConversationPanel({
                           onClick={() =>
                             setShowViMap((prev) => ({ ...prev, [turn.id]: !prev[turn.id] }))
                           }
-                          className="min-h-[36px] px-2.5 py-1 rounded-lg bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] text-[#64748B] dark:text-[#94A3B8] text-[13px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          className="min-h-[36px] px-3 py-1 rounded-xl bg-[#FFFFFF] dark:bg-[#0F172A] text-[#475569] dark:text-[#CBD5E1] text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
                         >
-                          <Languages className="w-4 h-4" aria-hidden="true" />
+                          <Languages className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>{showVi ? 'Ẩn dịch' : 'Dịch Việt'}</span>
                         </button>
                       )}
@@ -553,18 +595,20 @@ export function CaptureConversationPanel({
 
               {/* Useful Collocation / Phrase to Save Directly */}
               {isAi && turn.usefulPhrase && turn.usefulPhrase.phrase && (
-                <div className="ml-10.5 max-w-[90%] sm:max-w-[82%] rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <p className="text-[14px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-                      {turn.usefulPhrase.phrase}{' '}
+                <div className="ml-0 sm:ml-10 max-w-full sm:max-w-[86%] rounded-2xl border border-[#2563EB]/20 bg-[#EFF6FF]/75 dark:bg-[#0F172A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="text-[14px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                        {turn.usefulPhrase.phrase}
+                      </span>
                       {turn.usefulPhrase.ipa && (
-                        <span className="font-mono text-[13px] font-normal text-[#2563EB] dark:text-[#60A5FA]">
+                        <span className="font-mono text-[12px] font-normal text-[#2563EB] dark:text-[#60A5FA] whitespace-nowrap">
                           {turn.usefulPhrase.ipa}
                         </span>
                       )}
-                    </p>
+                    </div>
                     {turn.usefulPhrase.meaningVi && (
-                      <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+                      <p className="text-[12.5px] text-[#475569] dark:text-[#94A3B8] mt-0.5">
                         {turn.usefulPhrase.meaningVi}
                       </p>
                     )}
@@ -578,7 +622,7 @@ export function CaptureConversationPanel({
                         })
                       }
                       aria-label={`Nghe cụm ${turn.usefulPhrase.phrase}`}
-                      className="min-w-[34px] min-h-[34px] rounded-lg border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center cursor-pointer"
+                      className="min-w-[36px] min-h-[36px] rounded-xl bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center cursor-pointer"
                     >
                       <Volume2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -592,10 +636,10 @@ export function CaptureConversationPanel({
                           turn.usefulPhrase!.ipa,
                         )
                       }
-                      className={`min-h-[34px] px-2.5 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
+                      className={`min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
                         phraseSaved
                           ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
-                          : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white cursor-pointer'
+                          : 'duo-btn-blue cursor-pointer'
                       }`}
                     >
                       {phraseSaved ? (
@@ -606,7 +650,7 @@ export function CaptureConversationPanel({
                       ) : (
                         <>
                           <BookMarked className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Lưu cụm từ</span>
+                          <span>Lưu cụm</span>
                         </>
                       )}
                     </button>
@@ -616,9 +660,9 @@ export function CaptureConversationPanel({
 
               {/* Inline Coach Feedback for Learner Message */}
               {!isAi && (turn.correctionVi || turn.naturalAlternative) && (
-                <div className="max-w-[92%] sm:max-w-[85%] rounded-xl border border-[#059669]/30 bg-[#059669]/6 dark:bg-[#059669]/15 p-3 space-y-1.5 text-left">
+                <div className="max-w-[94%] sm:max-w-[86%] rounded-2xl border border-[#059669]/25 bg-[#ECFDF5]/80 dark:bg-[#059669]/15 p-3 space-y-1.5 text-left">
                   {turn.correctionVi && (
-                    <p className="text-[14px] text-[#0F172A] dark:text-[#F1F5F9] flex items-start gap-1.5">
+                    <p className="text-[13.5px] text-[#0F172A] dark:text-[#F1F5F9] flex items-start gap-2">
                       <CheckCircle2
                         className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -627,8 +671,8 @@ export function CaptureConversationPanel({
                     </p>
                   )}
                   {turn.naturalAlternative && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <p className="text-[14px] text-[#64748B] dark:text-[#D1D5DB] flex-1 min-w-[160px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#059669]/15">
+                      <p className="text-[13.5px] text-[#475569] dark:text-[#D1D5DB] flex-1 min-w-[150px]">
                         Tự nhiên hơn:{' '}
                         <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                           {turn.naturalAlternative}
@@ -643,7 +687,7 @@ export function CaptureConversationPanel({
                             })
                           }
                           aria-label="Nghe câu tự nhiên hơn"
-                          className="min-w-[34px] min-h-[34px] rounded-lg text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#1D4ED8]/10 flex items-center justify-center cursor-pointer"
+                          className="min-w-[34px] min-h-[34px] rounded-xl bg-white/80 dark:bg-[#0F172A] text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center cursor-pointer"
                         >
                           <Volume2 className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -656,10 +700,10 @@ export function CaptureConversationPanel({
                               turn.correctionVi || 'Cách diễn đạt tự nhiên',
                             )
                           }
-                          className={`min-h-[34px] px-2.5 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
+                          className={`min-h-[34px] px-3 rounded-xl text-[12.5px] font-bold inline-flex items-center gap-1 whitespace-nowrap ${
                             altSaved
-                              ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
-                              : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white cursor-pointer'
+                              ? 'bg-[#059669]/15 text-[#059669] dark:text-[#34D399] cursor-default'
+                              : 'duo-btn-blue cursor-pointer'
                           }`}
                         >
                           {altSaved ? (
@@ -695,17 +739,17 @@ export function CaptureConversationPanel({
       {/* Quick Suggested Replies */}
       {suggestedReplies.length > 0 && !starting && (
         <div className="px-4 py-2.5 border-t border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] space-y-1.5">
-          <p className="text-[13px] font-medium text-[#64748B] dark:text-[#94A3B8]">
-            Gợi ý trả lời nhanh (chạm để gửi ngay):
+          <p className="text-[12.5px] font-medium text-[#64748B] dark:text-[#94A3B8]">
+            Gợi ý trả lời nhanh (chạm để gửi ngay)
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap">
             {suggestedReplies.map((rep) => (
               <button
                 key={rep}
                 type="button"
                 disabled={sending}
                 onClick={() => void handleSend(rep)}
-                className="min-h-[38px] px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] text-left text-[14px] text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer disabled:opacity-50 transition-colors"
+                className="min-h-[38px] px-3.5 py-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] text-left text-[13.5px] font-medium text-[#0F172A] dark:text-[#F1F5F9] whitespace-nowrap sm:whitespace-normal shrink-0 sm:shrink cursor-pointer disabled:opacity-50 transition-colors"
               >
                 {rep}
               </button>
@@ -717,7 +761,7 @@ export function CaptureConversationPanel({
       {/* Voice + Text Composer */}
       <div className="p-3.5 border-t border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] space-y-2">
         {errorMsg && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#E11D48] dark:text-[#FB7185]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-[#E11D48] dark:text-[#FB7185]">
             <span>{errorMsg}</span>
             {turns.length === 0 && !starting && (
               <button
@@ -734,11 +778,12 @@ export function CaptureConversationPanel({
           <button
             type="button"
             onClick={handleToggleMic}
+            aria-pressed={isListening}
             aria-label={isListening ? 'Dừng thu âm' : 'Nói tiếng Anh qua micro'}
-            className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+            className={`min-w-[44px] min-h-[44px] rounded-2xl flex items-center justify-center shrink-0 cursor-pointer transition-all ${
               isListening
-                ? 'bg-[#E11D48] text-white'
-                : 'border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]'
+                ? 'bg-[#E11D48] text-white ring-4 ring-[#E11D48]/25'
+                : 'duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9]'
             }`}
           >
             {isListening ? (
@@ -764,10 +809,10 @@ export function CaptureConversationPanel({
             }}
             placeholder={
               isListening
-                ? 'Đang nghe giọng tiếng Anh của bạn...'
-                : 'Trả lời Lumi bằng tiếng Anh hoặc nhấn mic...'
+                ? 'Đang nghe giọng tiếng Anh...'
+                : 'Trả lời Lumi hoặc nhấn micro...'
             }
-            className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] focus:outline-none focus:border-[#2563EB]"
+            className="flex-1 min-w-0 min-h-[44px] px-3.5 py-2 rounded-2xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] focus:outline-none focus:border-[#2563EB]"
           />
 
           <button
@@ -775,7 +820,11 @@ export function CaptureConversationPanel({
             disabled={!inputText.trim() || sending || starting}
             onClick={() => void handleSend()}
             aria-label="Gửi câu trả lời"
-            className="min-w-[44px] min-h-[44px] px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:bg-[#F1F5F9] dark:disabled:bg-[#1E293B] disabled:text-[#94A3B8] text-white font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+            className={`min-w-[44px] min-h-[44px] px-4 rounded-2xl font-bold inline-flex items-center gap-1.5 shrink-0 transition-all ${
+              !inputText.trim() || sending || starting
+                ? 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#94A3B8] cursor-not-allowed'
+                : 'duo-btn-blue cursor-pointer'
+            }`}
           >
             <Send className="w-4 h-4" aria-hidden="true" />
             <span className="hidden sm:inline">Gửi</span>

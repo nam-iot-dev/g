@@ -5,9 +5,14 @@ import { usePWAInstall } from '../hooks/usePWAInstall';
 interface PWAInstallButtonProps {
   onNotifyInfo: (text: string) => void;
   compact?: boolean;
+  hideFallbackGuide?: boolean;
 }
 
-export function PWAInstallButton({ onNotifyInfo, compact = false }: PWAInstallButtonProps) {
+export function PWAInstallButton({
+  onNotifyInfo,
+  compact = false,
+  hideFallbackGuide = false,
+}: PWAInstallButtonProps) {
   const { canPromptInstall, isInstalled, isIos, promptInstall } = usePWAInstall();
   const [showIosGuide, setShowIosGuide] = useState(false);
 
@@ -31,11 +36,11 @@ export function PWAInstallButton({ onNotifyInfo, compact = false }: PWAInstallBu
         onClick={async () => {
           const accepted = await promptInstall();
           if (accepted) {
-            onNotifyInfo('Đang cài đặt LinguaLens lên màn hình chính.');
+            onNotifyInfo('Đang cài đặt Hualolend lên màn hình chính.');
           }
         }}
-        className={`rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-          compact ? 'min-h-[38px] px-3 py-1.5 text-[13px] w-full justify-center' : 'min-h-[42px] px-4 py-2 text-[14px]'
+        className={`duo-btn-blue rounded-2xl font-semibold inline-flex items-center gap-2 cursor-pointer ${
+          compact ? 'min-h-[40px] px-3.5 py-1.5 text-[13px] w-full justify-center' : 'min-h-[44px] px-5 py-2 text-[14px]'
         }`}
       >
         <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -65,19 +70,19 @@ export function PWAInstallButton({ onNotifyInfo, compact = false }: PWAInstallBu
             aria-labelledby="ios-install-title"
             className="fixed inset-0 z-[70] bg-[#0F172A]/50 backdrop-blur-[2px] flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] border border-[var(--border-hairline)] p-5 space-y-4 shadow-2xl">
+            <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-[#111827] border border-[var(--border-hairline)] p-6 space-y-4 shadow-2xl">
               <div className="flex items-center justify-between gap-2">
                 <h3
                   id="ios-install-title"
                   className="text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
                 >
-                  Cài LinguaLens lên iPhone / iPad
+                  Cài Hualolend lên iPhone / iPad
                 </h3>
                 <button
                   type="button"
                   onClick={() => setShowIosGuide(false)}
                   aria-label="Đóng hướng dẫn"
-                  className="w-8 h-8 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer"
+                  className="min-w-[40px] min-h-[40px] rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -105,7 +110,7 @@ export function PWAInstallButton({ onNotifyInfo, compact = false }: PWAInstallBu
               <button
                 type="button"
                 onClick={() => setShowIosGuide(false)}
-                className="w-full min-h-[42px] rounded-xl bg-[#2563EB] text-white text-[14px] font-semibold cursor-pointer"
+                className="duo-btn-blue w-full min-h-[44px] rounded-2xl text-[14px] font-semibold cursor-pointer"
               >
                 Đã hiểu
               </button>
@@ -116,7 +121,7 @@ export function PWAInstallButton({ onNotifyInfo, compact = false }: PWAInstallBu
     );
   }
 
-  if (compact) return null;
+  if (compact || hideFallbackGuide) return null;
 
   return (
     <div className="p-3.5 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] text-[14px] text-[#475569] dark:text-[#94A3B8] space-y-1">

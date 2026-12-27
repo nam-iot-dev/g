@@ -11,13 +11,17 @@ import {
   buildVideoChunkWindow,
   cleanSongSearchQuery,
   computeReadingFamiliarity,
+  detectSubtitleDirection,
   extractSafeYouTubeId,
   filterVideosByCriteria,
   findActiveSubtitleIndex,
   formatPlaybackTime,
   getVideoSpeakers,
+  isLikelyVietnameseCueSet,
+  isLikelyVietnameseText,
   isNonStudioMusicTitle,
   mergeSubtitleChunks,
+  normalizeBilingualCues,
   normalizeTranscribedCues,
   normalizeYouTubeTrackCues,
   parseSyncedLrcToCues,
@@ -519,4 +523,41 @@ test('isNonStudioMusicTitle detects live/cover/concert performances cleanly', ()
   assert.equal(isNonStudioMusicTitle('Adele - Easy On Me (Acoustic Cover)'), true);
   assert.equal(isNonStudioMusicTitle('Ed Sheeran - Shape of You (Official Music Video)'), false);
 });
+
+test('isLikelyVietnameseText and detectSubtitleDirection distinguish Vietnamese vs English accurately', () => {
+  assert.equal(isLikelyVietnameseText('Em là ai từ đâu bước đến nơi đây'), true);
+  assert.equal(isLikelyVietnameseText('Hôm nay trời rất đẹp và dễ chịu'), true);
+  assert.equal(isLikelyVietnameseText('So I want to start by offering you a life hack.'), false);
+  assert.equal(isLikelyVietnameseText('Building daily habits takes patience.'), false);
+  assert.equal(
+    detectSubtitleDirection(['Em là ai từ đâu bước đến', 'Ánh nắng ban mai ngọt ngào']),
+    'vi-to-en',
+  );
+  assert.equal(
+    detectSubtitleDirection(['Hello everyone', 'Welcome back to our channel']),
+    'en-to-vi',
+  );
+});
+
+test('normalizeBilingualCues moves Vietnamese lines out of en into vi so English can be translated', () => {
+  const vnOnly = [
+    { id: '1', startSec: 1, endSec: 4, en: 'Em là ai từ đâu bước đến nơi đây', vi: '' },
+    { id: '2', startSec: 4, endSec: 7, en: 'Ngắm em thật lâu con tim anh yếu mềm', vi: 'Ngắm em thật lâu con tim anh yếu mềm' },
+  ];
+  assert.equal(isLikelyVietnameseCueSet(vnOnly), true);
+  const res = normalizeBilingualCues(vnOnly);
+  assert.equal(res.swappedToVi, true);
+  assert.equal(res.cues[0].en, '');
+  assert.equal(res.cues[0].vi, 'Em là ai từ đâu bước đến nơi đây');
+  assert.equal(res.cues[1].en, '');
+  assert.equal(res.cues[1].vi, 'Ngắm em thật lâu con tim anh yếu mềm');
+
+  const alreadyBilingual = [
+    { id: '1', startSec: 1, endSec: 4, en: 'Who are you walking here', vi: 'Em là ai bước đến nơi đây' },
+  ];
+  const resEn = normalizeBilingualCues(alreadyBilingual);
+  assert.equal(resEn.swappedToVi, false);
+  assert.equal(resEn.cues[0].en, 'Who are you walking here');
+});
+
 

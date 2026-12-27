@@ -443,12 +443,20 @@ export function AiRoleplayChat({
       <div className="studio-card overflow-hidden flex flex-col">
         <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <img
-              src="/assets/mascot/lumi_chat.jpg"
-              alt="Linh vật Lumi"
-              referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded-xl object-cover border border-[var(--border-hairline)] shrink-0"
-            />
+            <span className="w-10 h-10 rounded-xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center shrink-0">
+              <img
+                src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+                alt="Linh vật Lumi"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain scale-105 dark:hidden"
+              />
+              <img
+                src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+                alt="Linh vật Lumi"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain scale-105 hidden dark:block"
+              />
+            </span>
             <span className="text-[15px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               Lumi · Vai {scenario.aiRoleName}
             </span>
@@ -518,12 +526,20 @@ export function AiRoleplayChat({
               >
                 <div className={`flex items-end gap-2 max-w-[92%] sm:max-w-[82%] ${isAi ? 'flex-row' : 'flex-row-reverse'}`}>
                   {isAi && (
-                    <img
-                      src="/assets/mascot/lumi_chat.jpg"
-                      alt="Lumi"
-                      referrerPolicy="no-referrer"
-                      className="w-7 h-7 rounded-lg object-cover border border-[var(--border-hairline)] shrink-0"
-                    />
+                    <span className="w-8 h-8 rounded-xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center shrink-0">
+                      <img
+                        src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+                        alt="Lumi"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain scale-105 dark:hidden"
+                      />
+                      <img
+                        src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+                        alt="Lumi"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain scale-105 hidden dark:block"
+                      />
+                    </span>
                   )}
                   <div
                     className={`rounded-2xl p-3.5 space-y-2 ${

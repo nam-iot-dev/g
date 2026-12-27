@@ -84,7 +84,8 @@ const UNIT_ARTWORK: Record<string, { src: string; alt: string }> = {
   },
 };
 
-const MASCOT_ART = '/assets/mascot/lumi_avatar.jpg';
+const LUMI_LIGHT_ART = '/src/assets/images/lumi_companion_light_1797778666238.jpg';
+const LUMI_DARK_ART = '/src/assets/images/lumi_companion_dark_1797778664709.jpg';
 
 const DAILY_IDIOMS = [
   {
@@ -150,6 +151,7 @@ export function LearningPathTab({
   const [expandedListUnitIds, setExpandedListUnitIds] = useState<Record<string, boolean>>({});
   const [idiomIdx, setIdiomIdx] = useState(0);
   const [idiomAccent, setIdiomAccent] = useState<EnglishAccent>('US');
+  const [ytThumbFailed, setYtThumbFailed] = useState(false);
 
   const hearts = progress.hearts ?? 5;
   const gems = progress.gems ?? 50;
@@ -287,33 +289,33 @@ export function LearningPathTab({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
         {/* LEFT COLUMN: Live Stats Strip + Lumi Hero + Duolingo Sinuous Path */}
         <div className="lg:col-span-8 space-y-4 sm:space-y-5">
-          {/* Duolingo Gamification Live Stats Bar */}
-          <div className="studio-card rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px] font-bold">
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-              <span className="inline-flex items-center gap-1 text-[#D97706] dark:text-[#FBBF24] tabular-nums">
+          {/* Live Stats Strip */}
+          <div className="studio-card rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-[13.5px] font-semibold">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#D97706]/10 text-[#B45309] dark:text-[#FBBF24] tabular-nums">
                 <Flame className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
                 <span>{progress.currentStreak}</span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[#2563EB] dark:text-[#60A5FA] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#2563EB]/10 text-[#2563EB] dark:text-[#60A5FA] tabular-nums">
                 <Zap className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
                 <span>
                   {progress.xp} XP · Cấp {levelInfo.level}
                 </span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[#E11D48] dark:text-[#FB7185] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185] tabular-nums">
                 <Heart className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
                 <span>{hearts}/5</span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#0284C7]/10 text-[#0284C7] dark:text-[#38BDF8] tabular-nums">
                 <Gem className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{gems}</span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[#059669] dark:text-[#34D399] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#059669]/10 text-[#059669] dark:text-[#34D399] tabular-nums">
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{streakFreezes}</span>
               </span>
             </div>
-            <span className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+            <span className="text-[12.5px] font-medium text-[#5B667A] dark:text-[#93A1B8] tabular-nums">
               Hôm nay {todayCount}/{dailyGoal} ({goalPct}%)
             </span>
           </div>
@@ -328,7 +330,7 @@ export function LearningPathTab({
                     <span>
                       {progress.placementLevel
                         ? `Trình độ ${progress.placementLevel}`
-                        : 'Lộ trình Duolingo × LinguaLens'}
+                        : 'Lộ trình Duolingo × Hualolend'}
                     </span>
                   </span>
                   <span aria-hidden="true">·</span>
@@ -339,7 +341,7 @@ export function LearningPathTab({
                   id="learn-path-heading"
                   className="font-display-serif text-[22px] sm:text-[28px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-[1.18] [text-wrap:balance]"
                 >
-                  {nextLesson ? nextLesson.titleVi : 'Lộ trình LinguaLens'}
+                  {nextLesson ? nextLesson.titleVi : 'Lộ trình Hualolend'}
                 </h1>
 
                 <p className="text-[14px] sm:text-[15px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed max-w-xl">
@@ -381,7 +383,7 @@ export function LearningPathTab({
               </div>
 
               {/* Expressive Lumi Speech Bubble + 7-Day Activity Strip */}
-              <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-3 shrink-0">
+              <div className="flex flex-col items-stretch sm:items-end justify-start gap-3 w-full sm:w-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -389,17 +391,23 @@ export function LearningPathTab({
                     onGoToRoleplay();
                   }}
                   title="Trò chuyện tiếng Anh cùng linh vật Lumi"
-                  className="group flex items-center gap-2.5 text-left cursor-pointer bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#BFDBFE] dark:border-[#334155] rounded-2xl p-2.5 hover:border-[#2563EB] transition-colors max-w-[260px]"
+                  className="group flex items-center gap-3 text-left cursor-pointer bg-[#EFF6FF] dark:bg-[#1E293B] border border-[#BFDBFE] dark:border-[#334155] rounded-2xl p-2.5 hover:border-[#2563EB] transition-colors w-full sm:max-w-[260px]"
                 >
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden bg-white dark:bg-[#0F172A] border-2 border-[#2563EB]/30 shrink-0 animate-soft-float">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] shrink-0 animate-soft-float">
                     <img
-                      src={MASCOT_ART}
+                      src={LUMI_LIGHT_ART}
                       alt="Linh vật Lumi đồng hành học tiếng Anh"
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain scale-105 dark:hidden"
+                    />
+                    <img
+                      src={LUMI_DARK_ART}
+                      alt="Linh vật Lumi đồng hành học tiếng Anh"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain scale-105 hidden dark:block"
                     />
                   </div>
-                  <div className="min-w-0 space-y-0.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <p className="text-[12.5px] font-bold text-[#2563EB] dark:text-[#60A5FA]">
                       Lumi nhắc bạn
                     </p>
@@ -409,16 +417,16 @@ export function LearningPathTab({
                   </div>
                 </button>
 
-                <div className="flex items-center gap-1" aria-label="Hoạt động 7 ngày qua">
+                <div className="flex items-center justify-between sm:justify-end gap-1.5" aria-label="Hoạt động 7 ngày qua">
                   {weekStrip.map((day) => (
                     <span
                       key={day.date}
                       title={day.date}
-                      className={`w-5 h-5 rounded-md text-[10px] font-bold flex items-center justify-center ${
+                      className={`w-8 h-8 sm:w-7 sm:h-7 rounded-lg text-[11px] font-bold flex items-center justify-center transition-colors ${
                         day.active
-                          ? 'bg-[#16A34A] text-white'
+                          ? 'bg-[#16A34A] text-white shadow-xs'
                           : day.isToday
-                            ? 'border-2 border-[#2563EB] text-[#2563EB] dark:border-[#60A5FA] dark:text-[#60A5FA]'
+                            ? 'border-2 border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:border-[#60A5FA] dark:text-[#60A5FA]'
                             : 'bg-[#F1F5F9] dark:bg-[#1E293B] text-[#64748B] dark:text-[#94A3B8]'
                       }`}
                     >
@@ -439,13 +447,16 @@ export function LearningPathTab({
                 }}
                 className="p-3.5 text-left flex items-center gap-3 hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60 cursor-pointer transition-colors group"
               >
-                <div className="w-10 h-10 rounded-xl overflow-hidden bg-[#090D16] shrink-0 relative">
-                  <img
-                    src="https://i.ytimg.com/vi/Ks-_Mh1QhMc/hqdefault.jpg"
-                    alt="Video TED song ngữ"
-                    className="w-full h-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
+                <div className="w-11 h-11 rounded-xl overflow-hidden bg-gradient-to-br from-[#0F172A] to-[#1E3A8A] shrink-0 relative">
+                  {!ytThumbFailed && (
+                    <img
+                      src="https://i.ytimg.com/vi/Ks-_Mh1QhMc/hqdefault.jpg"
+                      alt="Video TED song ngữ"
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                      onError={() => setYtThumbFailed(true)}
+                    />
+                  )}
                   <span className="absolute inset-0 bg-black/30 flex items-center justify-center">
                     <Play className="w-3.5 h-3.5 text-white fill-current" aria-hidden="true" />
                   </span>
@@ -455,7 +466,7 @@ export function LearningPathTab({
                     YouTube song ngữ
                   </p>
                   <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                    Tra IPA &amp; 5 bước eJOY
+                    Tra IPA &amp; 5 bước luyện video
                   </p>
                 </div>
                 <ArrowRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#2563EB] shrink-0" aria-hidden="true" />
@@ -536,10 +547,10 @@ export function LearningPathTab({
                           </div>
                         )}
                         <div className="space-y-0.5 min-w-0 flex-1">
-                          <p className={`text-[11.5px] font-bold uppercase tracking-wider tabular-nums ${theme.labelText}`}>
+                          <p className={`text-[12.5px] font-semibold tabular-nums ${theme.labelText}`}>
                             Chặng {unit.number} · {unit.level} · {unitDone}/{unit.lessons.length} bài
                           </p>
-                          <h2 className="font-display-serif text-[19px] sm:text-[22px] font-bold text-white leading-snug">
+                          <h2 className="font-display-serif text-[20px] sm:text-[23px] font-bold text-white leading-snug">
                             {unit.titleVi}
                           </h2>
                           <p className="text-[13px] text-white/85 line-clamp-1">
@@ -635,93 +646,129 @@ export function LearningPathTab({
 
                   {/* Winding Duolingo Sinuous Round-Node Path */}
                   <div className="relative px-4 py-6 sm:px-8 sm:py-8 bg-gradient-to-b from-[#FFFFFF] to-[#F8FAFC] dark:from-[#111827] dark:to-[#0B1120]">
-                    <div className="relative flex flex-col items-center space-y-6">
+                    <div className="relative flex flex-col items-center">
                       {unit.lessons.map((lesson, idx) => {
                         const isDone = progress.completedLessonIds.includes(lesson.id);
                         const isNext = nextLesson?.id === lesson.id;
                         const offsetClass = zigzagOffsets[idx % zigzagOffsets.length];
                         const isCamera = lesson.kind === 'camera-mission';
                         const isCheckpoint = lesson.kind === 'checkpoint';
+                        const isLastNode = idx === unit.lessons.length - 1;
+                        const prevDone =
+                          idx > 0 && progress.completedLessonIds.includes(unit.lessons[idx - 1].id);
 
                         return (
-                          <div
-                            key={`path-node-${lesson.id}`}
-                            className={`relative flex flex-col items-center text-center transition-transform ${offsetClass}`}
-                          >
-                            {isNext && (
-                              <div className="mb-2 px-3 py-1 rounded-xl bg-white dark:bg-[#1E293B] border-2 border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA] text-[11.5px] font-extrabold tracking-wide uppercase shadow-md animate-gentle-bounce">
-                                Bắt đầu
+                          <div key={`path-node-${lesson.id}`} className="flex flex-col items-center w-full">
+                            {idx > 0 && (
+                              <div
+                                aria-hidden="true"
+                                className="flex flex-col items-center gap-1.5 py-2.5"
+                              >
+                                <span
+                                  className={`w-1.5 h-1.5 rounded-full ${
+                                    prevDone
+                                      ? 'bg-[#16A34A]/70 dark:bg-[#34D399]/70'
+                                      : 'bg-[#CBD5E1] dark:bg-[#334155]'
+                                  }`}
+                                />
+                                <span
+                                  className={`w-2 h-2 rounded-full ${
+                                    prevDone
+                                      ? 'bg-[#16A34A]/85 dark:bg-[#34D399]/85'
+                                      : 'bg-[#CBD5E1] dark:bg-[#334155]'
+                                  }`}
+                                />
                               </div>
                             )}
 
-                            <button
-                              type="button"
-                              onClick={() => handleLaunchLesson(lesson)}
-                              aria-label={`Chặng ${idx + 1}: ${lesson.titleVi}`}
-                              className={`duo-node w-[66px] h-[66px] sm:w-[74px] sm:h-[74px] rounded-full flex items-center justify-center cursor-pointer transition-all ${
-                                isDone
-                                  ? 'bg-[#16A34A] border-[#15803D] text-white shadow-md'
-                                  : isNext
-                                    ? `${theme.nodeBg} text-white ring-8 ${theme.ring} shadow-lg`
-                                    : isCheckpoint
-                                      ? 'bg-[#F59E0B] border-[#B45309] text-[#0F172A] shadow-md'
-                                      : 'bg-[#E2E8F0] dark:bg-[#1E293B] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1] hover:brightness-95'
-                              }`}
+                            <div
+                              className={`relative flex flex-col items-center text-center transition-transform ${offsetClass}`}
                             >
-                              {isDone ? (
-                                <Check className="w-7 h-7 stroke-[2.8]" aria-hidden="true" />
-                              ) : isCamera ? (
-                                <Camera className="w-6 h-6" aria-hidden="true" />
-                              ) : isCheckpoint ? (
-                                <Trophy className="w-6 h-6" aria-hidden="true" />
-                              ) : isNext ? (
-                                <Play className="w-6 h-6 fill-current ml-0.5" aria-hidden="true" />
-                              ) : (
-                                <span className="text-[18px] font-extrabold tabular-nums">
-                                  {idx + 1}
-                                </span>
+                              {isNext && (
+                                <div className="mb-2.5 px-3.5 py-1 rounded-xl bg-white dark:bg-[#1E293B] border-2 border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA] text-[12.5px] font-bold shadow-md animate-gentle-bounce">
+                                  Bắt đầu
+                                </div>
                               )}
-                            </button>
 
-                            <div className="mt-2 max-w-[165px] space-y-1">
-                              <p className="text-[13px] sm:text-[14px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug">
-                                {lesson.titleVi}
-                              </p>
-                              <div className="flex items-center justify-center gap-2 text-[11.5px] font-semibold">
-                                <span className="text-[#D97706] dark:text-[#FBBF24] tabular-nums">
-                                  +{lesson.xpReward} XP
-                                </span>
-                                {lesson.linkedVideoId && (
-                                  <>
-                                    <span aria-hidden="true" className="text-[#94A3B8]">·</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => onOpenVideoLesson(lesson.linkedVideoId!)}
-                                      className="text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                                    >
-                                      <Film className="w-3 h-3" aria-hidden="true" />
-                                      <span>Video</span>
-                                    </button>
-                                  </>
+                              <button
+                                type="button"
+                                onClick={() => handleLaunchLesson(lesson)}
+                                aria-label={`Chặng ${idx + 1}: ${lesson.titleVi}`}
+                                className={`duo-node w-[68px] h-[68px] sm:w-[76px] sm:h-[76px] rounded-full flex items-center justify-center cursor-pointer transition-all ${
+                                  isDone
+                                    ? 'bg-[#16A34A] border-[#15803D] text-white shadow-md'
+                                    : isNext
+                                      ? `${theme.nodeBg} text-white ring-8 ${theme.ring} shadow-lg`
+                                      : isCheckpoint
+                                        ? 'bg-[#F59E0B] border-[#B45309] text-[#0F172A] shadow-md'
+                                        : 'bg-[#E2E8F0] dark:bg-[#1E293B] border-[#CBD5E1] dark:border-[#334155] text-[#475569] dark:text-[#CBD5E1] hover:brightness-95'
+                                }`}
+                              >
+                                {isDone ? (
+                                  <Check className="w-7 h-7 stroke-[2.8]" aria-hidden="true" />
+                                ) : isCamera ? (
+                                  <Camera className="w-6 h-6" aria-hidden="true" />
+                                ) : isCheckpoint ? (
+                                  <Trophy className="w-6 h-6" aria-hidden="true" />
+                                ) : isNext ? (
+                                  <Play className="w-6 h-6 fill-current ml-0.5" aria-hidden="true" />
+                                ) : (
+                                  <span className="text-[18px] font-extrabold tabular-nums">
+                                    {idx + 1}
+                                  </span>
                                 )}
+                              </button>
+
+                              <div className="mt-2.5 max-w-[176px] space-y-1">
+                                <p className="text-[13.5px] sm:text-[14.5px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug">
+                                  {lesson.titleVi}
+                                </p>
+                                <div className="flex items-center justify-center gap-2 text-[12px] font-semibold">
+                                  <span className="text-[#D97706] dark:text-[#FBBF24] tabular-nums">
+                                    +{lesson.xpReward} XP
+                                  </span>
+                                  {lesson.linkedVideoId && (
+                                    <>
+                                      <span aria-hidden="true" className="text-[#94A3B8]">·</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenVideoLesson(lesson.linkedVideoId!)}
+                                        className="text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                                      >
+                                        <Film className="w-3 h-3" aria-hidden="true" />
+                                        <span>Video</span>
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             </div>
+
+                            {isLastNode && <div className="h-1" aria-hidden="true" />}
                           </div>
                         );
                       })}
 
                       {/* Cute Floating Lumi Cheerleader beside the path */}
                       {uIdx === 0 && (
-                        <div className="hidden sm:flex flex-col items-center gap-1.5 absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none select-none">
-                          <div className="w-20 h-20 rounded-3xl overflow-hidden border-2 border-[#2563EB]/25 bg-white dark:bg-[#1E293B] shadow-md animate-soft-float">
+                        <div className="hidden md:flex flex-col items-center gap-1.5 absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none select-none">
+                          <div className="w-24 h-24 rounded-3xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] animate-soft-float">
                             <img
-                              src={MASCOT_ART}
+                              src={LUMI_LIGHT_ART}
                               alt=""
                               aria-hidden="true"
-                              className="w-full h-full object-cover"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain dark:hidden"
+                            />
+                            <img
+                              src={LUMI_DARK_ART}
+                              alt=""
+                              aria-hidden="true"
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain hidden dark:block"
                             />
                           </div>
-                          <span className="text-[11px] font-bold text-[#2563EB] dark:text-[#60A5FA]">
+                          <span className="text-[11.5px] font-bold text-[#2563EB] dark:text-[#60A5FA]">
                             Cố lên nào!
                           </span>
                         </div>
@@ -818,7 +865,7 @@ export function LearningPathTab({
           </div>
 
           {/* Daily Idiom Card */}
-          <div className="studio-card rounded-2xl p-4 sm:px-6 space-y-3">
+          <div className="studio-card rounded-3xl p-5 sm:px-6 space-y-3 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[13px]">
                 <span className="font-bold text-[#D97706] dark:text-[#FBBF24]">
@@ -882,7 +929,7 @@ export function LearningPathTab({
                       setIdiomAccent(acc);
                       speakEnglishWord(activeIdiom.phrase, speechRate, { onError: onNoVoice }, acc);
                     }}
-                    className={`min-h-[34px] px-2.5 rounded-lg border text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                    className={`min-h-[40px] px-3 rounded-xl border text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
                       idiomAccent === acc
                         ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:border-[#60A5FA] dark:text-[#60A5FA]'
                         : 'border-[var(--border-hairline)] text-[#64748B] dark:text-[#94A3B8]'
@@ -914,7 +961,7 @@ export function LearningPathTab({
                       sourceTitle: 'Thành ngữ mỗi ngày',
                     });
                   }}
-                  className={`min-h-[36px] px-3.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5 ${
+                  className={`min-h-[40px] px-3.5 rounded-xl text-[13px] font-bold inline-flex items-center gap-1.5 ${
                     isIdiomSaved
                       ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
                       : 'duo-btn-blue cursor-pointer'
@@ -1039,7 +1086,7 @@ export function LearningPathTab({
                       playGemSfx();
                       onBuyHeartWithGems();
                     }}
-                    className="min-h-[34px] px-3 py-1 rounded-xl duo-btn-blue disabled:opacity-40 text-[12px] font-bold tabular-nums shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl duo-btn-blue disabled:opacity-40 text-[12.5px] font-bold tabular-nums shrink-0 cursor-pointer disabled:cursor-not-allowed"
                   >
                     +1 Tim · 30 💎
                   </button>
@@ -1059,7 +1106,7 @@ export function LearningPathTab({
                       playGemSfx();
                       onBuyStreakFreezeWithGems();
                     }}
-                    className="min-h-[34px] px-3 py-1 rounded-xl duo-btn-surface disabled:opacity-40 text-[12px] font-bold tabular-nums shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl duo-btn-surface disabled:opacity-40 text-[12.5px] font-bold tabular-nums shrink-0 cursor-pointer disabled:cursor-not-allowed"
                   >
                     50 💎
                   </button>

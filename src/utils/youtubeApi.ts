@@ -55,6 +55,9 @@ export function loadYouTubeIframeApi(): Promise<YTNamespace | null> {
     const finish = (val: YTNamespace | null) => {
       if (settled) return;
       settled = true;
+      if (!val) {
+        ytApiPromise = null;
+      }
       resolve(val);
     };
 
@@ -83,8 +86,13 @@ export function loadYouTubeIframeApi(): Promise<YTNamespace | null> {
       } else {
         finish(null);
       }
-    }, 5000);
+    }, 6500);
   });
 
   return ytApiPromise;
+}
+
+export function prewarmYouTubeIframeApi(): void {
+  if (typeof window === 'undefined') return;
+  void loadYouTubeIframeApi();
 }

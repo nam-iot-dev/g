@@ -26,11 +26,11 @@ export function ToastBanner({ toast, onDismiss }: ToastBannerProps) {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 flex justify-center md:justify-end pointer-events-none"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-4 right-4 md:left-auto md:right-6 md:max-w-md z-50 flex justify-center md:justify-end pointer-events-none"
     >
       <div
         onClick={onDismiss}
-        className={`pointer-events-auto w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-lg cursor-pointer ${variantStyles}`}
+        className={`pointer-events-auto w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-xl cursor-pointer transition-transform active:scale-[0.99] ${variantStyles}`}
       >
         <div className="flex items-center gap-3 min-w-0">
           <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />

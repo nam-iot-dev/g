@@ -6,15 +6,18 @@ import {
   BookmarkCheck,
   BookMarked,
   BookOpenText,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Chrome,
   Download,
   Eye,
   EyeOff,
+  FileText,
   Flame,
   FolderPlus,
   Gamepad2,
@@ -44,7 +47,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { READING_ARTICLES, type ReadingArticle } from '../data/readingArticlesData';
 import { lookupLocalVideoGlossary } from '../data/videoGlossary';
 import { CURATED_VIDEOS } from '../data/videosData';
@@ -65,6 +68,7 @@ import type {
   VocabCard,
   Wordbook,
 } from '../types/card';
+import { copyTextSafe } from '../utils/clipboard';
 import { isCardInDeck } from '../utils/deckLogic';
 import { getWordIpa, lookupWordInstant } from '../utils/ipaLookup';
 import { compareEnglishSentences, tokenizeReadingPassage } from '../utils/practiceLogic';
@@ -81,14 +85,16 @@ import {
   findActiveSubtitleIndex,
   formatPlaybackTime,
   getVideoSpeakers,
+  isLikelyVietnameseText,
   isNonStudioMusicTitle,
   isTimePastAbLoop,
   mergeSubtitleChunks,
+  normalizeBilingualCues,
   parsePassageToReadParagraphs,
   shouldAutoFetchNextChunk,
   type YouTubeSearchItem,
 } from '../utils/videoLogic';
-import { loadYouTubeIframeApi, type YTPlayerInstance } from '../utils/youtubeApi';
+import { loadYouTubeIframeApi, prewarmYouTubeIframeApi, type YTPlayerInstance } from '../utils/youtubeApi';
 import { EjoyYoutubeClipBar } from './EjoyYoutubeClipBar';
 
 const VIDEO_NOTES_STORAGE_KEY = 'lingualens_video_notes_v1';
@@ -225,6 +231,7 @@ interface VideoTabProps {
   initialReadUrl?: string | null;
   onClearInitialReadUrl?: () => void;
   onOpenExtensionStudio?: () => void;
+  onOpenPdfReader?: () => void;
   onAddCustomVideo: (video: VideoLesson) => void;
   onRemoveCustomVideo?: (videoId: string) => void;
   onSaveVocabToDeck: (candidate: IdentifiedCandidate) => void;
@@ -276,6 +283,9 @@ export function VideoTab({
   onSaveBatchCards,
   onCompleteVideo,
   onRecordSkillPractice,
+  onGoToCapture,
+  onOpenExtensionStudio,
+  onOpenPdfReader,
   onNoVoice,
   onNotifyInfo,
 }: VideoTabProps) {
@@ -296,9 +306,19 @@ export function VideoTab({
       [...customVideos, ...CURATED_VIDEOS].map((video) => {
         const overrideCues = liveCuesByVideoId[video.id];
         const chunkMeta = videoChunkMetaByVideoId[video.id];
-        if ((!overrideCues || overrideCues.length === 0) && !chunkMeta) return video;
-        const effectiveCues =
+        const rawCues =
           overrideCues && overrideCues.length > 0 ? overrideCues : video.cues;
+        const normalized = video.isCustom
+          ? normalizeBilingualCues(rawCues)
+          : { cues: rawCues, swappedToVi: false };
+        if (
+          (!overrideCues || overrideCues.length === 0) &&
+          !chunkMeta &&
+          !normalized.swappedToVi
+        ) {
+          return video;
+        }
+        const effectiveCues = normalized.cues;
         const lastEnd = effectiveCues[effectiveCues.length - 1]?.endSec ?? video.durationSec;
         return {
           ...video,
@@ -353,6 +373,8 @@ export function VideoTab({
   const [shortsYtPlaying, setShortsYtPlaying] = useState(false);
   const [videoCombo, setVideoCombo] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const ytSearchCacheRef = useRef<Map<string, LiveYouTubeSearchResult[]>>(new Map());
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [levelFilter, setLevelFilter] = useState<'all' | CefrLevel>('all');
   const [selectedVideoId, setSelectedVideoId] = useState<string | null>(null);
@@ -394,6 +416,8 @@ export function VideoTab({
   const [subFontSize, setSubFontSize] = useState<SubFontSize>('md');
   const [autoScrollTranscript, setAutoScrollTranscript] = useState(true);
   const [transcriptQuery, setTranscriptQuery] = useState('');
+  const [transcriptFilter, setTranscriptFilter] = useState<'all' | 'pinned'>('all');
+  const [showInlineTranscriptSearch, setShowInlineTranscriptSearch] = useState(false);
   const [vocabQuizActive, setVocabQuizActive] = useState(false);
   const [vocabQuizIdx, setVocabQuizIdx] = useState(0);
   const [vocabQuizChoice, setVocabQuizChoice] = useState<string | null>(null);
@@ -426,6 +450,12 @@ export function VideoTab({
   const autoChunksLoadedRef = useRef<Record<string, number>>({});
   const autoChunkFailuresRef = useRef<Record<string, number>>({});
   const backfilledViVideosRef = useRef<Set<string>>(new Set());
+  const prefetchedYoutubeRef = useRef<Set<string>>(new Set());
+
+  // Prewarm YouTube IFrame Player API as soon as VideoTab mounts (0ms script wait on video click)
+  useEffect(() => {
+    prewarmYouTubeIframeApi();
+  }, []);
 
   // Saved video notes
   const [videoNotes, setVideoNotes] = useState<SavedVideoNote[]>(() => loadVideoNotes());
@@ -602,9 +632,12 @@ export function VideoTab({
   const filteredTranscriptCues = useMemo(() => {
     if (!activeVideo) return [];
     const q = transcriptQuery.trim().toLowerCase();
+    const pinnedCueIds =
+      transcriptFilter === 'pinned' ? new Set(notesForVideo.map((n) => n.cueId)) : null;
     return activeVideo.cues
       .map((cue, index) => ({ cue, index }))
       .filter(({ cue }) => {
+        if (pinnedCueIds && !pinnedCueIds.has(cue.id)) return false;
         if (!q) return true;
         return (
           cue.en.toLowerCase().includes(q) ||
@@ -612,7 +645,7 @@ export function VideoTab({
           (cue.speaker?.toLowerCase().includes(q) ?? false)
         );
       });
-  }, [activeVideo, transcriptQuery]);
+  }, [activeVideo, notesForVideo, transcriptFilter, transcriptQuery]);
 
   // Refs synced for YouTube high-precision polling timer
   const loopCueRef = useRef(loopCue);
@@ -631,34 +664,60 @@ export function VideoTab({
     setBlurViRevealed(false);
   }, [activeCue?.id]);
 
-  // Smoothly backfill ALL missing Vietnamese cue translations in 60-line batches so Vi never vanishes mid-song
+  // Smoothly backfill missing Vietnamese (EN -> VI) OR English (VI -> EN) subtitle translations:
+  // priority 18-line opening batch FIRST (<1s), then 45-line background batches.
+  const activeVideoIdForBackfill = activeVideo?.id ?? null;
+  const activeVideoCueLenForBackfill = activeVideo?.cues.length ?? 0;
+  const activeVideoMissingEnCount = activeVideo
+    ? activeVideo.cues.filter((c) => !c.en.trim() && Boolean(c.vi?.trim())).length
+    : 0;
   useEffect(() => {
-    if (!activeVideo || activeVideo.cues.length === 0) return;
+    const vidSnapshot = activeVideoRef.current;
+    if (!activeVideoIdForBackfill || !vidSnapshot || vidSnapshot.cues.length === 0) return;
     const isGuide =
-      activeVideo.cues.length === 1 && activeVideo.cues[0]?.id === 'live-guide-1';
+      vidSnapshot.cues.length === 1 && vidSnapshot.cues[0]?.id === 'live-guide-1';
     if (isGuide) return;
-    if (backfilledViVideosRef.current.has(activeVideo.id)) return;
-    const missingIndexes = activeVideo.cues
-      .map((c, idx) => (!c.vi || !c.vi.trim() ? idx : -1))
+
+    const missingEnIndexes = vidSnapshot.cues
+      .map((c, idx) => (!c.en.trim() && c.vi?.trim() ? idx : -1))
       .filter((idx) => idx >= 0)
       .slice(0, 300);
+    const missingViIndexes = vidSnapshot.cues
+      .map((c, idx) => (c.en.trim() && (!c.vi || !c.vi.trim()) ? idx : -1))
+      .filter((idx) => idx >= 0)
+      .slice(0, 300);
+
+    const isBackfillingEn = missingEnIndexes.length > 0;
+    const missingIndexes = isBackfillingEn ? missingEnIndexes : missingViIndexes;
     if (missingIndexes.length === 0) return;
 
-    backfilledViVideosRef.current.add(activeVideo.id);
-    const vidId = activeVideo.id;
-    const snapshotCues = activeVideo.cues;
+    const direction: 'en-to-vi' | 'vi-to-en' = isBackfillingEn ? 'vi-to-en' : 'en-to-vi';
+    const backfillKey = `${activeVideoIdForBackfill}:${activeVideoCueLenForBackfill}:${direction}`;
+    if (backfilledViVideosRef.current.has(backfillKey)) return;
+
+    backfilledViVideosRef.current.add(backfillKey);
+    const vidId = vidSnapshot.id;
+    const snapshotCues = vidSnapshot.cues;
     let cancelled = false;
 
     const translateAllBatches = async () => {
-      for (let start = 0; start < missingIndexes.length; start += 60) {
+      let cursor = 0;
+      while (cursor < missingIndexes.length) {
         if (cancelled) return;
-        const targetSlice = missingIndexes.slice(start, start + 60);
+        const batchSize = cursor === 0 ? 18 : 45;
+        const targetSlice = missingIndexes.slice(cursor, cursor + batchSize);
+        cursor += batchSize;
         try {
           const res = await fetch('/api/translate-cues', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              lines: targetSlice.map((idx) => snapshotCues[idx].en),
+              direction,
+              lines: targetSlice.map((idx) =>
+                direction === 'vi-to-en'
+                  ? (snapshotCues[idx].vi || '').trim()
+                  : snapshotCues[idx].en.trim(),
+              ),
             }),
           });
           if (!res.ok || cancelled) continue;
@@ -670,7 +729,12 @@ export function VideoTab({
             const next = base.map((c, idx) => {
               const pos = targetSlice.indexOf(idx);
               const tr = pos >= 0 ? String(data.translations?.[pos] || '').trim() : '';
-              if (tr && !c.vi) {
+              if (!tr) return c;
+              if (direction === 'vi-to-en' && !c.en.trim()) {
+                changed = true;
+                return { ...c, en: tr };
+              }
+              if (direction === 'en-to-vi' && !c.vi) {
                 changed = true;
                 return { ...c, vi: tr };
               }
@@ -688,7 +752,7 @@ export function VideoTab({
     return () => {
       cancelled = true;
     };
-  }, [activeVideo]);
+  }, [activeVideoIdForBackfill, activeVideoCueLenForBackfill, activeVideoMissingEnCount]);
 
   // Real YouTube IFrame Player API integration + real-time 180ms subtitle/loop/auto-pause polling
   useEffect(() => {
@@ -1100,6 +1164,14 @@ export function VideoTab({
     }
   }, [activeVideo, isPlaying, useYoutubeEmbed, ytApiFallback]);
 
+  const cyclePlaybackRate = useCallback(() => {
+    const order: VideoPlaybackRate[] = [0.5, 0.75, 1, 1.25, 1.5];
+    setPlaybackRate((r) => {
+      const idx = order.indexOf(r);
+      return order[(idx + 1) % order.length];
+    });
+  }, []);
+
   // eJOY Keyboard Shortcuts when in watch mode
   useEffect(() => {
     if (!activeVideo || stepMode !== 'watch') return;
@@ -1134,6 +1206,9 @@ export function VideoTab({
       } else if (ev.key === 'b' || ev.key === 'B') {
         ev.preventDefault();
         setSubMode((m) => (m === 'blur-vi' ? 'dual' : 'blur-vi'));
+      } else if (ev.key === 'm' || ev.key === 'M') {
+        ev.preventDefault();
+        setBlurViRevealed((v) => !v);
       } else if (ev.key === 's' || ev.key === 'S') {
         ev.preventDefault();
         setSubMode((m) =>
@@ -1155,6 +1230,33 @@ export function VideoTab({
     stepMode,
     toggleMainPlayback,
   ]);
+
+  // ArrowUp / ArrowDown navigation inside Shorts 15s
+  useEffect(() => {
+    if (activeVideo || hubMode !== 'reels') return;
+    const handleShortsKey = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      const total = allVideos.reduce((acc, v) => acc + Math.min(2, v.cues.length), 0);
+      if (total === 0) return;
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        setReelWordFocus(null);
+        setShortsYtPlaying(false);
+        setReelIndex((i) => (i + 1) % total);
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        setReelWordFocus(null);
+        setShortsYtPlaying(false);
+        setReelIndex((i) => (i - 1 + total) % total);
+      }
+    };
+    window.addEventListener('keydown', handleShortsKey);
+    return () => window.removeEventListener('keydown', handleShortsKey);
+  }, [activeVideo, allVideos, hubMode]);
 
   // Dismiss floating word popover when clicking outside (except on another subtitle word)
   useEffect(() => {
@@ -1180,12 +1282,12 @@ export function VideoTab({
   ) => {
     stopSpeaking();
     pendingSeekRef.current = null;
-    pendingPlayRef.current = Boolean(options?.autoPlay);
+    pendingPlayRef.current = options?.autoPlay ?? true;
     setSelectedVideoId(video.id);
-    setVideoScreen(options?.initialScreen ?? 'detail');
+    setVideoScreen(options?.initialScreen ?? 'player');
     setDetailTab('fluency');
     if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: 'auto' });
     }
     setRecentVideoIds((prev) => {
       const next = [video.id, ...prev.filter((id) => id !== video.id)].slice(0, 10);
@@ -1204,6 +1306,8 @@ export function VideoTab({
     setLoopStartSec(null);
     setLoopEndSec(null);
     setTranscriptQuery('');
+    setTranscriptFilter('all');
+    setShowInlineTranscriptSearch(false);
     setAutoScrollTranscript(true);
     setShowSubSettings(false);
     setDictSheetLangTab('vi');
@@ -1757,7 +1861,11 @@ export function VideoTab({
     setQuickYtUrl('');
     setYtSearchResults([]);
     setYtSearchQueryLabel('');
-    openVideo(immediateVideo, { skipAutoUpgrade: true, ...launchOptions });
+    openVideo(immediateVideo, {
+      skipAutoUpgrade: true,
+      initialScreen: launchOptions?.initialScreen ?? 'player',
+      autoPlay: launchOptions?.autoPlay ?? true,
+    });
     setYtCuesUpgrading(true);
 
     const controller = new AbortController();
@@ -1788,7 +1896,7 @@ export function VideoTab({
           : initialThumb;
 
       if (res.ok && Array.isArray(data?.cues) && data.cues.length > 0) {
-        const cues = (
+        const rawMapped = (
           data.cues as {
             id?: string;
             startSec: number;
@@ -1803,10 +1911,11 @@ export function VideoTab({
           startSec: Number(c.startSec) || i * 5,
           endSec: Math.max((Number(c.startSec) || i * 5) + 0.35, Number(c.endSec) || (i + 1) * 5),
           speaker: c.speaker,
-          en: c.en,
+          en: c.en || '',
           vi: c.vi || '',
           highlightNote: c.highlightNote,
         }));
+        const cues = normalizeBilingualCues(rawMapped).cues;
         const lastEnd = cues[cues.length - 1]?.endSec ?? cues.length * 5;
         const serverDur =
           typeof data?.durationSec === 'number' && data.durationSec > 0 ? data.durationSec : 0;
@@ -1841,12 +1950,27 @@ export function VideoTab({
           descriptionVi:
             transcriptSource === 'ai-audio-transcript'
               ? 'Phụ đề song ngữ đồng bộ trực tiếp từ giọng nói video YouTube.'
-              : 'Nhập tự động kèm phụ đề song ngữ chạy liên tục chuẩn eJOY.',
+              : 'Nhập tự động kèm phụ đề song ngữ chạy liên tục trên Hualo Video.',
           cues,
           transcribedUntilSec,
           hasMoreChunks,
           transcriptSource,
         });
+      } else {
+        const emptyHintCues: SubtitleCue[] = [
+          {
+            id: 'live-guide-1',
+            startSec: 0,
+            endSec: initialDuration,
+            speaker: 'Chưa có phụ đề sẵn',
+            en: 'Tap "Tạo phụ đề AI" above to generate bilingual English-Vietnamese subtitles.',
+            vi:
+              typeof data?.messageVi === 'string' && data.messageVi.trim()
+                ? data.messageVi.trim()
+                : 'Video chưa có phụ đề công khai. Hãy bấm "Tạo phụ đề AI" để tạo song ngữ Anh – Việt.',
+          },
+        ];
+        setLiveCuesByVideoId((prev) => ({ ...prev, [targetId]: emptyHintCues }));
       }
     } catch {
       // Keep video open seamlessly in Cinema Player with native YouTube [CC] & AI tools
@@ -2083,10 +2207,35 @@ export function VideoTab({
     Math.floor(currentTime / 5),
   ]);
 
+  const previewVocabByVideoId = useMemo(() => {
+    const map = new Map<string, Array<{ word: string; phonetic: string }>>();
+    for (const v of allVideos) {
+      const items = extractVideoKeyVocabulary(v.cues, lookupLocalVideoGlossary, 2).map((item) => ({
+        word: item.word,
+        phonetic: lookupLocalVideoGlossary(item.word)?.phonetic || getWordIpa(item.word),
+      }));
+      map.set(v.id, items);
+    }
+    return map;
+  }, [allVideos]);
+
+  const filteredVideosMemo = useMemo(
+    () => filterVideosByCriteria(allVideos, deferredSearchQuery, channelFilter, levelFilter),
+    [allVideos, deferredSearchQuery, channelFilter, levelFilter],
+  );
+
   const runLiveYoutubeSearch = useCallback(
     async (rawQuery: string, signal?: AbortSignal) => {
       const clean = rawQuery.trim();
       if (!clean) return;
+      const cacheKey = clean.toLowerCase();
+      const cached = ytSearchCacheRef.current.get(cacheKey);
+      if (cached) {
+        setYtSearchQueryLabel(clean);
+        setYtSearchResults(cached);
+        setYtSearchLoading(false);
+        return;
+      }
       setYtSearchLoading(true);
       setYtSearchQueryLabel(clean);
       try {
@@ -2096,7 +2245,15 @@ export function VideoTab({
         const data = await res.json();
         if (signal?.aborted) return;
         if (res.ok && Array.isArray(data?.youtubeResults)) {
-          setYtSearchResults(data.youtubeResults as LiveYouTubeSearchResult[]);
+          const results = data.youtubeResults as LiveYouTubeSearchResult[];
+          if (results.length > 0) {
+            if (ytSearchCacheRef.current.size >= 40) {
+              const oldest = ytSearchCacheRef.current.keys().next().value;
+              if (oldest) ytSearchCacheRef.current.delete(oldest);
+            }
+            ytSearchCacheRef.current.set(cacheKey, results);
+          }
+          setYtSearchResults(results);
         } else {
           setYtSearchResults([]);
         }
@@ -2112,7 +2269,7 @@ export function VideoTab({
     [],
   );
 
-  // Automatic 360ms debounced YouTube search when typing keywords directly into the search bar
+  // Automatic 450ms debounced YouTube search when typing keywords directly into the search bar
   useEffect(() => {
     if (activeVideo || hubMode !== 'cinema') return;
     const raw = quickYtUrl.trim();
@@ -2128,7 +2285,7 @@ export function VideoTab({
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void runLiveYoutubeSearch(raw, controller.signal);
-    }, 360);
+    }, 450);
 
     return () => {
       window.clearTimeout(timer);
@@ -2326,14 +2483,10 @@ export function VideoTab({
   // eJOY CINEMA VIDEO HUB VIEW
   // =========================================================================
   if (!activeVideo) {
-    const filteredVideos = filterVideosByCriteria(
-      allVideos,
-      searchQuery,
-      channelFilter,
-      levelFilter,
-    );
+    const filteredVideos = filteredVideosMemo;
     const spotlightVideo =
-      allVideos.find((v) => v.id === 'vid-yt-amy-cuddy') ??
+      allVideos.find((v) => v.id === 'vid-yt-josh-kaufman') ??
+      allVideos.find((v) => v.id === 'vid-yt-julian-treasure') ??
       allVideos.find((v) => Boolean(v.youtubeId)) ??
       allVideos[0];
 
@@ -2342,17 +2495,17 @@ export function VideoTab({
         aria-labelledby="video-hub-heading"
         className="min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col px-3 py-2.5 md:px-8 md:py-5 space-y-3.5 md:space-y-5"
       >
-        {/* Editorial Header: Underline Tabs (Watch / Read / Shorts) + Clean Utility Actions */}
+        {/* Clean Studio Header: Segmented Tabs (Watch / Read / Shorts) + Quick Camera Dex & Notes */}
         <header className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-2">
-            <div className="flex items-center gap-6 overflow-x-auto">
-              <h1 id="video-hub-heading" className="sr-only">
-                Rạp Video YouTube song ngữ eJOY
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex items-center gap-3 overflow-x-auto min-w-0">
+              <h1 id="video-hub-heading" className="font-display-serif text-[24px] sm:text-[26px] font-bold tracking-[-0.03em] text-[#0B1220] dark:text-[#F4F7FB] whitespace-nowrap hidden sm:block">
+                Hualo Video
               </h1>
               <div
                 role="tablist"
                 aria-label="Chế độ học liệu"
-                className="flex items-center gap-5 shrink-0"
+                className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#0F172A]/[0.05] dark:bg-white/[0.06] border border-[var(--border-hairline)] shrink-0"
               >
                 <button
                   type="button"
@@ -2365,10 +2518,10 @@ export function VideoTab({
                     stopSpeaking();
                     setHubMode('cinema');
                   }}
-                  className={`min-h-[40px] py-1.5 font-display-serif text-[18px] sm:text-[19px] font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[38px] px-4 py-1.5 rounded-xl text-[13.5px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     hubMode === 'cinema'
-                      ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
-                      : 'border-transparent text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#151E31] text-[#2563EB] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
+                      : 'border border-transparent text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white'
                   }`}
                 >
                   Watch
@@ -2384,10 +2537,10 @@ export function VideoTab({
                     stopSpeaking();
                     setHubMode('read');
                   }}
-                  className={`min-h-[40px] py-1.5 font-display-serif text-[18px] sm:text-[19px] font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-[13.5px] font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     hubMode === 'read'
-                      ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
-                      : 'border-transparent text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#151E31] text-[#2563EB] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
+                      : 'border border-transparent text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white'
                   }`}
                 >
                   <BookOpenText className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -2404,10 +2557,10 @@ export function VideoTab({
                     stopSpeaking();
                     setHubMode('reels');
                   }}
-                  className={`min-h-[40px] py-1.5 font-display-serif text-[18px] sm:text-[19px] font-bold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-[13.5px] font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     hubMode === 'reels'
-                      ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
-                      : 'border-transparent text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                      ? 'bg-white dark:bg-[#151E31] text-[#2563EB] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
+                      : 'border border-transparent text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white'
                   }`}
                 >
                   <Zap className="w-4 h-4 text-[#D97706] dark:text-[#FBBF24] fill-current shrink-0" aria-hidden="true" />
@@ -2416,11 +2569,39 @@ export function VideoTab({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0">
+              {onOpenPdfReader && (
+                <button
+                  type="button"
+                  onClick={onOpenPdfReader}
+                  className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <FileText className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0" aria-hidden="true" />
+                  <span>Đọc PDF</span>
+                </button>
+              )}
+              {onOpenExtensionStudio && (
+                <button
+                  type="button"
+                  onClick={onOpenExtensionStudio}
+                  className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                >
+                  <Chrome className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
+                  <span>Tiện ích Chrome</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onGoToCapture}
+                className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <Camera className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
+                <span>Mở Camera</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setShowAllNotesModal(true)}
-                className="min-h-[38px] px-3 py-1 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <BookmarkCheck className="w-4 h-4 text-[#D97706] dark:text-[#FBBF24] shrink-0" aria-hidden="true" />
                 <span>Ghi chú ({videoNotes.length})</span>
@@ -2588,22 +2769,26 @@ export function VideoTab({
                           setReadUrlError(null);
                           setShowCustomReadModal((v) => !v);
                         }}
-                        className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                        className="duo-btn-blue min-h-[42px] px-4 py-1.5 rounded-2xl text-[14px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         <Plus className="w-4 h-4" aria-hidden="true" />
                         <span>Nhập bài báo / Đoạn văn</span>
                       </button>
-                      <div className="flex items-center gap-1.5">
+                      <div
+                        className="inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]"
+                        role="group"
+                        aria-label="Lọc cấp độ bài đọc"
+                      >
                         {(['all', 'A2', 'B1', 'B2'] as const).map((lvl) => (
                           <button
                             key={lvl}
                             type="button"
                             onClick={() => setReadLevelFilter(lvl)}
                             aria-pressed={readLevelFilter === lvl}
-                            className={`min-h-[38px] px-3 py-1 rounded-xl text-[14px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                            className={`min-h-[34px] px-3 py-1 rounded-lg text-[13.5px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                               readLevelFilter === lvl
-                                ? 'bg-[#2563EB] text-white'
-                                : 'border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]'
+                                ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
+                                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                             }`}
                           >
                             {lvl === 'all' ? 'Mọi cấp' : lvl}
@@ -2758,20 +2943,21 @@ export function VideoTab({
                               setReadRevealedIds({});
                               setActiveArticleId(art.id);
                             }}
-                            className="w-full h-full studio-card text-left rounded-2xl overflow-hidden hover:border-[#2563EB]/50 dark:hover:border-[#60A5FA]/50 transition-colors cursor-pointer flex flex-col"
+                            className="w-full h-full studio-card text-left rounded-3xl overflow-hidden hover:border-[#2563EB]/55 dark:hover:border-[#60A5FA]/55 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col shadow-xs"
                           >
                             <div className="relative w-full aspect-[16/9] bg-[#090D16] overflow-hidden">
                               <img
                                 src={art.coverImageUrl}
                                 alt={art.titleVi}
+                                referrerPolicy="no-referrer"
                                 className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-transparent" />
                               <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 text-[12px] font-semibold text-white">
-                                <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-xs">
-                                  Read · {art.level}
+                                <span className="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs">
+                                  {art.level}
                                 </span>
-                                <span className="px-2 py-0.5 rounded-md bg-black/70 backdrop-blur-xs tabular-nums">
+                                <span className="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-xs tabular-nums">
                                   {art.readMinutes} phút đọc
                                 </span>
                               </div>
@@ -2885,10 +3071,10 @@ export function VideoTab({
                         onRecordSkillPractice('reading');
                         onNotifyInfo('Hoàn thành bài đọc song ngữ (+10 XP)!');
                       }}
-                      className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-[14px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                      className={`min-h-[42px] px-4 py-1.5 rounded-2xl text-[14px] font-bold inline-flex items-center gap-1.5 ${
                         readAlreadyDone
                           ? 'bg-[#059669]/12 dark:bg-[#34D399]/15 text-[#059669] dark:text-[#34D399] cursor-default'
-                          : 'bg-[#059669] hover:bg-[#047857] text-white cursor-pointer'
+                          : 'duo-btn-green cursor-pointer'
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
@@ -2898,11 +3084,12 @@ export function VideoTab({
                 </div>
 
                 {/* Reader Hero + Sticky Toolbar + LingQ Familiarity Meter */}
-                <div className="studio-card rounded-3xl overflow-hidden">
-                  <div className="relative h-44 sm:h-52 bg-[#090D16]">
+                <div className="studio-card rounded-3xl overflow-hidden shadow-sm">
+                  <div className="relative h-44 sm:h-56 bg-[#090D16]">
                     <img
                       src={activeArticle.coverImageUrl}
                       alt={activeArticle.titleVi}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/15" />
@@ -2968,7 +3155,7 @@ export function VideoTab({
                           playReadParagraphAt(activeArticle, 0, readSpeed);
                         }
                       }}
-                      className="min-h-[40px] px-4 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="duo-btn-blue min-h-[42px] px-4 py-1.5 rounded-xl text-[14px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       {readPlayingParaIdx !== null ? (
                         <>
@@ -3023,7 +3210,7 @@ export function VideoTab({
 
                   {/* Tap-to-Define Floating Card inside Reader */}
                   {(readLookupLoading || readLookupWord) && (
-                    <div className="m-4 rounded-2xl border border-[#2563EB]/35 dark:border-[#60A5FA]/35 bg-[#FFFFFF] dark:bg-[#111827] p-4 space-y-2.5 shadow-md">
+                    <div className="m-4 rounded-2xl border border-[#2563EB]/25 dark:border-[#60A5FA]/30 bg-[#EFF6FF]/75 dark:bg-[#0F172A] p-4 space-y-2.5">
                       {readLookupLoading ? (
                         <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">Đang tra từ điển ngữ cảnh...</p>
                       ) : readLookupWord ? (
@@ -3113,10 +3300,10 @@ export function VideoTab({
                                   sourceTitle: activeArticle.titleVi,
                                 });
                               }}
-                              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-[14px] font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                              className={`min-h-[40px] px-4 py-1.5 rounded-xl text-[14px] font-bold inline-flex items-center gap-1.5 ${
                                 readWordSaved
-                                  ? 'bg-[#FEF3C7] dark:bg-[#291D0B] text-[#D97706] dark:text-[#FBBF24] cursor-default'
-                                  : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white cursor-pointer'
+                                  ? 'bg-[#059669]/12 dark:bg-[#34D399]/15 text-[#059669] dark:text-[#34D399] cursor-default'
+                                  : 'duo-btn-blue cursor-pointer'
                               }`}
                             >
                               {readWordSaved ? (
@@ -3321,11 +3508,26 @@ export function VideoTab({
             const isReelWordSaved = savedWordSet.has(keyCandidate.toLowerCase());
             const hasYtReel = Boolean(currentReel.video.youtubeId);
 
+            const reelKeyVocab = extractVideoKeyVocabulary(
+              currentReel.video.cues,
+              lookupLocalVideoGlossary,
+              6,
+            );
+            const reelProgressPct =
+              reelItems.length > 0 ? Math.round(((safeIdx + 1) / reelItems.length) * 100) : 0;
+
             return (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center py-2">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start py-2">
                 {/* Editorial Dark-Stage Shorts Card */}
-                <div className="lg:col-span-6 lg:col-start-4 max-w-md mx-auto w-full rounded-[28px] overflow-hidden border border-white/15 bg-[#090D16] text-white shadow-xl relative">
-                  <div className="relative min-h-[450px] sm:min-h-[500px] flex flex-col justify-between gap-3 p-4 sm:p-5 overflow-hidden">
+                <div className="lg:col-span-6 lg:col-start-2 xl:col-span-5 xl:col-start-3 max-w-[440px] mx-auto w-full rounded-[28px] overflow-hidden border border-slate-900/15 dark:border-white/15 bg-[#090D16] text-white shadow-xl relative">
+                  {/* Thin clip progress indicator along top edge */}
+                  <div className="relative z-20 h-1 w-full bg-white/15" aria-hidden="true">
+                    <div
+                      className="h-full bg-[#3B82F6] transition-all duration-300"
+                      style={{ width: `${reelProgressPct}%` }}
+                    />
+                  </div>
+                  <div className="relative min-h-[480px] sm:min-h-[540px] flex flex-col justify-between gap-3 p-4 sm:p-5 overflow-hidden">
                     <img
                       src={currentReel.video.coverImageUrl}
                       alt={currentReel.video.titleVi}
@@ -3346,11 +3548,6 @@ export function VideoTab({
                         <span className="text-[13px] font-medium text-white/85 truncate">
                           {currentReel.video.level} · {currentReel.video.channelVi}
                         </span>
-                        <div className="flex items-end gap-0.5 h-4 px-1 shrink-0" aria-hidden="true">
-                          <span className="w-1 h-4 rounded-full bg-[#60A5FA] animate-eq-bar" />
-                          <span className="w-1 h-3 rounded-full bg-[#FBBF24] animate-eq-bar [animation-delay:0.2s]" />
-                          <span className="w-1 h-4 rounded-full bg-[#34D399] animate-eq-bar [animation-delay:0.4s]" />
-                        </div>
                       </div>
 
                       <div
@@ -3635,70 +3832,295 @@ export function VideoTab({
                     </button>
                   </div>
                 </div>
+
+                {/* Desktop Companion Context Column (uses real clip metadata) */}
+                <div className="hidden lg:flex lg:col-span-4 xl:col-span-4 flex-col gap-3.5 pt-2">
+                  <div className="studio-card rounded-2xl p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[12px] font-bold uppercase tracking-wider text-[#2563EB] dark:text-[#60A5FA]">
+                        Clip {safeIdx + 1} / {reelItems.length}
+                      </span>
+                      <span className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                        {currentReel.video.level} · {formatPlaybackTime(currentReel.video.durationSec)}
+                      </span>
+                    </div>
+                    <h3 className="font-display-serif text-[19px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug">
+                      {currentReel.video.titleVi}
+                    </h3>
+                    {currentReel.video.descriptionVi && (
+                      <p className="text-[13px] text-[#475569] dark:text-[#94A3B8] leading-relaxed line-clamp-2">
+                        {currentReel.video.descriptionVi}
+                      </p>
+                    )}
+                    <p className="text-[13.5px] text-[#64748B] dark:text-[#94A3B8]">
+                      Kênh: <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">{currentReel.video.channelVi}</span>
+                    </p>
+                    <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSfx();
+                          setShortsYtPlaying(false);
+                          setHubMode('cinema');
+                          openVideo(currentReel.video);
+                        }}
+                        className="duo-btn-blue min-h-[40px] px-4 rounded-xl text-[13.5px] font-bold cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                        <span>Học trọn 5 bước</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSfx();
+                          setReelWordFocus(null);
+                          setShortsYtPlaying(false);
+                          setVideoCombo((c) => c + 1);
+                          setReelIndex((i) => (i + 1) % reelItems.length);
+                        }}
+                        className="min-h-[40px] px-3.5 rounded-xl border border-[var(--border-hairline)] hover:border-[#2563EB] text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer inline-flex items-center gap-1"
+                      >
+                        <span>Clip tiếp</span>
+                        <ChevronDown className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="studio-card rounded-2xl p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                        Từ vựng trong clip này
+                      </p>
+                      <span className="text-[11.5px] text-[#64748B] dark:text-[#94A3B8]">
+                        Chạm để nghe
+                      </span>
+                    </div>
+                    {reelKeyVocab.length > 0 ? (
+                      <div className="divide-y divide-[var(--border-hairline)]">
+                        {reelKeyVocab.map((item) => {
+                          const ipaText = getWordIpa(item.word);
+                          const isSaved = savedWordSet.has(item.word.toLowerCase());
+                          return (
+                            <button
+                              key={item.word}
+                              type="button"
+                              onClick={() => {
+                                playTapSfx();
+                                setReelWordFocus(item.word);
+                                speakEnglishWord(item.word, playbackRate, { onError: onNoVoice }, dictAccent);
+                              }}
+                              className="w-full py-2 flex items-center justify-between gap-2 text-left hover:text-[#2563EB] dark:hover:text-[#60A5FA] transition-colors cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <span className="text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                                  {item.word}
+                                </span>
+                                {ipaText && (
+                                  <span className="text-[11.5px] font-mono text-[#2563EB] dark:text-[#93C5FD] ml-1.5">
+                                    {ipaText}
+                                  </span>
+                                )}
+                                {item.meaningVi && (
+                                  <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                                    {item.meaningVi}
+                                  </p>
+                                )}
+                              </div>
+                              <span className="text-[11.5px] font-medium shrink-0 text-[#64748B] dark:text-[#94A3B8]">
+                                {isSaved ? 'Đã lưu' : 'Nghe'}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
+                        Chạm trực tiếp từng từ tiếng Anh trên clip để nghe phát âm &amp; lưu vào Sổ từ.
+                      </p>
+                    )}
+                    <p className="pt-2 border-t border-[var(--border-hairline)] text-[11.5px] text-[#64748B] dark:text-[#94A3B8]">
+                      Phím tắt: <kbd className="px-1.5 py-0.5 rounded bg-slate-900/[0.06] dark:bg-white/10 font-mono text-[11px]">↑</kbd> / <kbd className="px-1.5 py-0.5 rounded bg-slate-900/[0.06] dark:bg-white/10 font-mono text-[11px]">↓</kbd> chuyển clip · Từ đã lưu tự đồng bộ FSRS
+                    </p>
+                  </div>
+                </div>
               </div>
             );
           })()}
 
           {hubMode === 'cinema' && (
           <div className="space-y-4">
-            {/* Featured Hero Banner (matching Screenshot 1) */}
+            {/* Full-width Video eJOY Hero Split: Spotlight Video + Seamless Living Lumi Stage */}
             {spotlightVideo &&
-              searchQuery.trim() === '' &&
-              channelFilter === 'all' &&
-              levelFilter === 'all' && (
+            searchQuery.trim() === '' &&
+            channelFilter === 'all' &&
+            levelFilter === 'all' ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-stretch">
                 <button
                   type="button"
                   onClick={() => openVideo(spotlightVideo)}
-                  className="group relative w-full aspect-[16/9] sm:aspect-[21/9] rounded-2xl overflow-hidden bg-[#090D16] text-left cursor-pointer block shadow-md"
+                  className="lg:col-span-8 group relative w-full aspect-[16/9] max-h-[360px] rounded-[22px] overflow-hidden bg-[#090D16] text-left cursor-pointer block border border-[var(--border-hairline)]"
                 >
                   <img
                     src={spotlightVideo.coverImageUrl}
                     alt={spotlightVideo.titleEn || spotlightVideo.titleVi}
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                    className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent" />
-                  <div className="absolute inset-x-0 bottom-0 p-4 sm:p-6 flex items-end justify-between gap-4 text-white">
-                    <div className="space-y-1.5 min-w-0">
-                      <h2 className="font-display-serif text-[18px] sm:text-[24px] font-bold leading-snug line-clamp-2 [text-wrap:balance]">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/28 to-black/10" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white/95 text-[#0B1220] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform"
+                  >
+                    <Play className="w-6 h-6 fill-current ml-0.5" />
+                  </span>
+                  <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex items-end justify-between gap-4 text-white">
+                    <div className="space-y-1 min-w-0">
+                      <p className="text-[12px] font-medium text-white/80">
+                        Nổi bật hôm nay · {spotlightVideo.level} · {spotlightVideo.channelVi}
+                      </p>
+                      <h2 className="font-display-serif text-[20px] sm:text-[26px] font-bold leading-snug line-clamp-2 [text-wrap:balance]">
                         {spotlightVideo.titleEn || spotlightVideo.titleVi}
                       </h2>
-                      <div className="flex flex-wrap items-center gap-2 text-[12px] sm:text-[13px] font-medium text-white/90">
-                        <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-[#2563EB] text-white text-[11px] font-bold">
-                          {spotlightVideo.level}
-                        </span>
-                        <span>{spotlightVideo.channelVi}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="px-2 py-0.5 rounded bg-[#0284C7] text-white text-[11px] font-semibold">
-                          Sub song ngữ
-                        </span>
-                      </div>
+                      <p className="text-[13px] text-white/80 line-clamp-1">
+                        {spotlightVideo.titleVi}
+                      </p>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-black/75 text-white text-[12px] font-semibold tabular-nums shrink-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-black/75 text-white text-[12px] font-mono font-semibold tabular-nums shrink-0">
                       {formatPlaybackTime(spotlightVideo.durationSec)}
                     </span>
                   </div>
                 </button>
-              )}
 
-            {/* Prominent Light-Blue "Search video on YouTube" Banner (matching Screenshot 1) */}
-            <div className="rounded-2xl bg-[#E0F2FE] dark:bg-[#0F2942] border border-[#BAE6FD] dark:border-[#1E4976] overflow-hidden">
+                <aside className="lg:col-span-4 rounded-[22px] studio-card p-5 flex flex-col justify-between gap-4">
+                  {/* Compact Lumi Greeting Row (no giant white void) */}
+                  <div className="flex items-center gap-3.5">
+                    <div className="w-16 h-16 shrink-0 flex items-center justify-center">
+                      <img
+                        src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+                        alt="Linh vật Lumi đồng hành xem Hualo Video"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain mix-blend-multiply brightness-[1.06] contrast-[1.08] animate-soft-float dark:hidden"
+                      />
+                      <img
+                        src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+                        alt="Linh vật Lumi đồng hành xem Hualo Video"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-contain mix-blend-lighten animate-soft-float hidden dark:block"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display-serif text-[17px] font-bold text-[#0B1220] dark:text-[#F8FAFC] leading-snug">
+                        Học qua video cùng Lumi
+                      </p>
+                      <p className="text-[12.5px] text-[#566074] dark:text-[#94A3B8] leading-snug mt-0.5">
+                        Chạm từng từ tra IPA và lưu thẳng vào Sổ từ FSRS.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Real Video Learning Progress Strip */}
+                  <div className="grid grid-cols-3 divide-x divide-slate-900/10 dark:divide-white/10 border-y border-slate-900/10 dark:border-white/10 py-3 text-center">
+                    <div>
+                      <p className="font-mono text-[18px] font-bold tabular-nums text-[#0B1220] dark:text-[#F8FAFC]">
+                        {cards.filter((c) => c.sourceType === 'video').length}
+                      </p>
+                      <p className="text-[11px] text-[#566074] dark:text-[#94A3B8]">Từ đã bắt</p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[18px] font-bold tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+                        {completedVideoIds.length}
+                      </p>
+                      <p className="text-[11px] text-[#566074] dark:text-[#94A3B8]">Video xong</p>
+                    </div>
+                    <div>
+                      <p className="font-mono text-[18px] font-bold tabular-nums text-[#0B1220] dark:text-[#F8FAFC]">
+                        {videoNotes.length}
+                      </p>
+                      <p className="text-[11px] text-[#566074] dark:text-[#94A3B8]">Câu đã ghim</p>
+                    </div>
+                  </div>
+
+                  {/* Direct eJOY YouTube Search / Paste + Shorts Shortcut */}
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="search"
+                        value={quickYtUrl}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setQuickYtUrl(val);
+                          if (!val.trim()) {
+                            setSearchQuery('');
+                            setYtSearchQueryLabel('');
+                            setYtSearchResults([]);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && quickYtUrl.trim()) {
+                            e.preventDefault();
+                            void handleQuickYoutubeSubmit();
+                          }
+                        }}
+                        placeholder="Tìm video hoặc dán link YouTube..."
+                        aria-label="Tìm video hoặc dán link YouTube"
+                        className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-[#F8FAFC] dark:bg-[#090D16] text-[13px] text-[#0B1220] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2563EB]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (quickYtUrl.trim()) {
+                            void handleQuickYoutubeSubmit();
+                          } else {
+                            setShowYoutubeSearchBox(true);
+                          }
+                        }}
+                        aria-label="Tìm video YouTube"
+                        className="h-10 px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                      >
+                        <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>Tìm</span>
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playTapSfx();
+                          setHubMode('reels');
+                        }}
+                        className="font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Zap className="w-3.5 h-3.5 fill-current text-[#D97706] dark:text-[#FBBF24]" aria-hidden="true" />
+                        <span>Lướt Shorts 15s</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onGoToCapture}
+                        className="font-medium text-[#566074] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white cursor-pointer"
+                      >
+                        Chụp từ bằng Camera →
+                      </button>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            ) : null}
+
+            {/* Clean YouTube Search Drawer (compact trigger when spotlight is filtered out, full input when opened) */}
+            {(showYoutubeSearchBox || quickYtUrl || ytSearchLoading || ytSearchQueryLabel || !spotlightVideo || searchQuery.trim() !== '' || channelFilter !== 'all' || levelFilter !== 'all') && (
+            <div className="rounded-2xl bg-white dark:bg-[#0F172A] border border-[var(--border-hairline)] overflow-hidden">
               {!showYoutubeSearchBox && !quickYtUrl && !ytSearchLoading && !ytSearchQueryLabel ? (
                 <button
                   type="button"
                   onClick={() => setShowYoutubeSearchBox(true)}
-                  className="w-full min-h-[58px] px-4 py-3 flex items-center justify-center gap-2.5 text-[#0F172A] dark:text-white font-semibold text-[16px] sm:text-[17px] cursor-pointer hover:bg-[#BAE6FD]/50 dark:hover:bg-[#1E4976]/50 transition-colors"
+                  className="w-full min-h-[48px] px-4 py-2.5 flex items-center justify-center gap-2 text-[#0F172A] dark:text-white font-semibold text-[14.5px] cursor-pointer hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/60 transition-colors"
                 >
-                  <span>Tìm video trên</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-[#0F172A] dark:text-white">
-                    <span className="inline-flex items-center justify-center w-7 h-5 rounded-[5px] bg-[#FF0000] text-white">
-                      <Play className="w-3 h-3 fill-current" aria-hidden="true" />
-                    </span>
-                    <span>YouTube</span>
-                  </span>
+                  <Search className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                  <span>Tìm video trên YouTube</span>
                 </button>
               ) : (
                 <div className="p-3.5 sm:p-4 space-y-2.5 bg-white/90 dark:bg-[#0F172A]/95">
+                  {!(spotlightVideo && searchQuery.trim() === '' && channelFilter === 'all' && levelFilter === 'all') && (
                   <div className="flex flex-col sm:flex-row gap-2">
                     <div className="relative flex-1">
                       <Search
@@ -3711,7 +4133,6 @@ export function VideoTab({
                       <input
                         id="quick-yt-url"
                         type="search"
-                        autoFocus
                         value={quickYtUrl}
                         onChange={(e) => {
                           const val = e.target.value;
@@ -3770,6 +4191,7 @@ export function VideoTab({
                       </span>
                     </button>
                   </div>
+                  )}
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#64748B] dark:text-[#94A3B8]">
                     <span>Gợi ý:</span>
@@ -3874,7 +4296,29 @@ export function VideoTab({
                               <button
                                 key={`srch-yt-${item.videoId}`}
                                 type="button"
-                                onClick={() => void openYoutubeByUrlOrId(item.videoId, item)}
+                                onMouseEnter={() => {
+                                  if (prefetchedYoutubeRef.current.has(item.videoId)) return;
+                                  prefetchedYoutubeRef.current.add(item.videoId);
+                                  void fetch('/api/youtube-import', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      urlOrId: item.videoId,
+                                      fastStart: true,
+                                      title: item.title,
+                                      author: item.author,
+                                      durationSec: item.durationSec,
+                                    }),
+                                  }).catch(() => {
+                                    prefetchedYoutubeRef.current.delete(item.videoId);
+                                  });
+                                }}
+                                onClick={() =>
+                                  void openYoutubeByUrlOrId(item.videoId, item, {
+                                    initialScreen: 'player',
+                                    autoPlay: true,
+                                  })
+                                }
                                 className="rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#2563EB]/45 dark:hover:border-[#60A5FA]/45 hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] p-2 text-left flex items-center gap-2.5 cursor-pointer transition-colors"
                               >
                                 <img
@@ -3912,6 +4356,7 @@ export function VideoTab({
                 </div>
               )}
             </div>
+            )}
           </div>
           )}
         </header>
@@ -3959,13 +4404,13 @@ export function VideoTab({
             );
           })()}
 
-        {/* Single Clean Category & Level Toolbar */}
+        {/* Single Clean Category Underline Strip & Level Switcher */}
         {hubMode === 'cinema' && (
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 border-b border-[var(--border-hairline)]">
             <div
               role="group"
               aria-label="Lọc theo chủ đề video"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 lg:overflow-visible lg:flex-wrap flex-1 min-w-0"
+              className="flex flex-nowrap items-center gap-5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden flex-1 min-w-0 -mb-px"
             >
               {CHANNEL_FILTERS.filter((ch) => ch.id !== 'custom' || customVideos.length > 0).map((ch) => {
                 const active = channelFilter === ch.id;
@@ -3975,10 +4420,10 @@ export function VideoTab({
                     type="button"
                     onClick={() => setChannelFilter(ch.id)}
                     aria-pressed={active}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-xl text-[14px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`min-h-[40px] pb-2.5 text-[13.5px] whitespace-nowrap shrink-0 cursor-pointer transition-colors border-b-2 ${
                       active
-                        ? 'bg-[#2563EB] text-white'
-                        : 'border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#64748B] dark:text-[#94A3B8] hover:border-[#2563EB]/45 dark:hover:border-[#60A5FA]/45 hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                        ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#0B1220] dark:text-[#F8FAFC] font-bold'
+                        : 'border-transparent text-[#566074] dark:text-[#94A3B8] font-medium hover:text-[#0B1220] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
                     {ch.label}
@@ -3990,7 +4435,7 @@ export function VideoTab({
             <div
               role="group"
               aria-label="Lọc video theo trình độ"
-              className="flex items-center gap-1 p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)] shrink-0 self-start sm:self-auto"
+              className="flex items-center gap-0.5 p-0.5 mb-1.5 rounded-lg bg-[#EEF2F6] dark:bg-[#0F172A] shrink-0 self-start lg:self-auto"
             >
               {(['all', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => {
                 const active = levelFilter === lvl;
@@ -4000,9 +4445,9 @@ export function VideoTab({
                     type="button"
                     onClick={() => setLevelFilter(lvl)}
                     aria-pressed={active}
-                    className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`min-h-[30px] px-2.5 py-0.5 rounded-md text-[12.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#FFFFFF] dark:bg-[#111827] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
+                        ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                         : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
@@ -4033,67 +4478,71 @@ export function VideoTab({
               Xem tất cả {allVideos.length} video
             </button>
           </div>
-        ) : (
-          <div className="space-y-3">
+        ) : (() => {
+          const isSpotlightShown = Boolean(
+            spotlightVideo &&
+              searchQuery.trim() === '' &&
+              channelFilter === 'all' &&
+              levelFilter === 'all',
+          );
+          const galleryVideos =
+            isSpotlightShown && spotlightVideo && filteredVideos.length > 1
+              ? filteredVideos.filter((v) => v.id !== spotlightVideo.id)
+              : filteredVideos;
+          return (
+          <div className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#64748B] dark:text-[#94A3B8]">
               <span className="font-display-serif text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
-                Thư viện bài học ({filteredVideos.length} bài)
+                {isSpotlightShown ? 'Khám phá thêm' : 'Thư viện bài học'} ({galleryVideos.length} bài)
               </span>
-              <span className="text-[13px] tabular-nums">
-                YouTube Gốc: {filteredVideos.filter((v) => Boolean(v.youtubeId)).length} · Hội thoại Audio: {filteredVideos.filter((v) => !v.youtubeId).length}
+              <span className="text-[12.5px] tabular-nums">
+                YouTube Gốc: {galleryVideos.filter((v) => Boolean(v.youtubeId)).length} · Hội thoại Audio: {galleryVideos.filter((v) => !v.youtubeId).length}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredVideos.map((video) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {galleryVideos.map((video) => {
                 const done = completedVideoIds.includes(video.id);
-                const previewVocab = extractVideoKeyVocabulary(
-                  video.cues,
-                  lookupLocalVideoGlossary,
-                  2,
-                );
+                const previewVocab = previewVocabByVideoId.get(video.id) ?? [];
                 return (
                   <div key={video.id} className="relative group">
                     <button
                       type="button"
                       onClick={() => openVideo(video)}
-                      className="w-full h-full rounded-2xl studio-card text-left overflow-hidden hover:border-[#2563EB]/50 dark:hover:border-[#60A5FA]/50 transition-colors cursor-pointer flex flex-col"
+                      className="w-full h-full rounded-2xl studio-card text-left overflow-hidden hover:border-[#2563EB]/45 dark:hover:border-[#60A5FA]/45 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col"
                     >
                       <div className="relative w-full aspect-video bg-[#090D16] overflow-hidden">
                         <img
                           src={video.coverImageUrl}
                           alt={video.titleVi}
+                          referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                         />
-                        <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/75 text-white text-[11px] font-semibold">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-80" />
+                        <div className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-mono font-semibold">
                           {video.level}
                         </div>
-                        <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[12px] font-semibold tabular-nums">
+                        <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[11.5px] font-mono font-semibold tabular-nums">
                           {formatPlaybackTime(video.durationSec)}
                         </div>
                       </div>
 
                       <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
-                        <div className="space-y-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <h2 className="font-display-serif text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug line-clamp-2 group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] transition-colors">
-                              {video.titleVi}
-                            </h2>
-                            {done && (
-                              <CheckCircle2
-                                className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0 mt-1"
-                                aria-label="Đã hoàn thành"
-                              />
-                            )}
-                          </div>
-                          <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8] line-clamp-2">
-                            {video.descriptionVi}
-                          </p>
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="font-display-serif text-[15.5px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug line-clamp-2 group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] transition-colors">
+                            {video.titleVi}
+                          </h2>
+                          {done && (
+                            <CheckCircle2
+                              className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0 mt-0.5"
+                              aria-label="Đã hoàn thành"
+                            />
+                          )}
                         </div>
 
-                        <div className="space-y-1 pt-1">
+                        <div className="space-y-1 pt-0.5">
                           {previewVocab.length > 0 && (
-                            <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                            <p className="text-[11.5px] text-[#64748B] dark:text-[#94A3B8] truncate">
                               {previewVocab.map((item, idx) => (
                                 <span key={item.word}>
                                   {idx > 0 && <span className="text-[#94A3B8] mx-1">·</span>}
@@ -4101,13 +4550,13 @@ export function VideoTab({
                                     {item.word}
                                   </strong>{' '}
                                   <span className="font-mono text-[#2563EB] dark:text-[#60A5FA]">
-                                    {lookupLocalVideoGlossary(item.word)?.phonetic || getWordIpa(item.word)}
+                                    {item.phonetic}
                                   </span>
                                 </span>
                               ))}
                             </p>
                           )}
-                          <p className="text-[12px] font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                          <p className="text-[11.5px] font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums">
                             {video.youtubeId ? 'YouTube' : 'Audio'} · {video.channelVi} · {video.cues.length} câu
                           </p>
                         </div>
@@ -4131,7 +4580,8 @@ export function VideoTab({
               })}
             </div>
           </div>
-        ))}
+          );
+        })()) }
 
         {/* Saved Video Sentence Notes Across All Videos */}
         {showAllNotesModal && (
@@ -4284,24 +4734,49 @@ export function VideoTab({
     }
   };
 
-  const renderAlignedTranscriptEnglish = (cue: SubtitleCue, isActive: boolean) => {
-    const tokens = tokenizeReadingPassage(cue.en);
+  const renderAlignedTranscriptEnglish = (
+    cue: SubtitleCue,
+    isActive: boolean,
+    variant: 'transcript' | 'stage' = 'transcript',
+  ) => {
+    const enText = (cue.en || '').trim();
     const activeWordsClass =
-      subFontSize === 'lg'
-        ? 'text-[19px] sm:text-[21px]'
-        : subFontSize === 'sm'
-          ? 'text-[15px] sm:text-[16px]'
-          : 'text-[17px] sm:text-[18px]';
+      variant === 'stage'
+        ? subFontSize === 'lg'
+          ? 'text-[20px] sm:text-[23px]'
+          : subFontSize === 'sm'
+            ? 'text-[16px] sm:text-[18px]'
+            : 'text-[18px] sm:text-[21px]'
+        : subFontSize === 'lg'
+          ? 'text-[16.5px] sm:text-[17.5px]'
+          : subFontSize === 'sm'
+            ? 'text-[13.5px] sm:text-[14px]'
+            : 'text-[15px] sm:text-[15.5px]';
     const inactiveWordsClass =
       subFontSize === 'lg'
-        ? 'text-[17px] sm:text-[18px]'
+        ? 'text-[15.5px]'
         : subFontSize === 'sm'
-          ? 'text-[14px]'
-          : 'text-[15px] sm:text-[16px]';
+          ? 'text-[13px]'
+          : 'text-[14px] sm:text-[14.5px]';
 
-    if (isActive && showSubIpa) {
+    if (!enText) {
       return (
-        <div className="flex flex-wrap items-end gap-x-1.5 gap-y-1.5 leading-snug">
+        <div
+          className={`leading-snug italic ${
+            isActive ? `${activeWordsClass} text-[#93C5FD]/80` : `${inactiveWordsClass} text-[#64748B]`
+          }`}
+        >
+          Đang dịch sang tiếng Anh...
+        </div>
+      );
+    }
+
+    const tokens = tokenizeReadingPassage(enText);
+    const shouldShowIpa = showSubIpa && isActive && !isLikelyVietnameseText(enText);
+
+    if (shouldShowIpa) {
+      return (
+        <div className="flex flex-wrap items-end gap-x-2 gap-y-2 pt-0.5 leading-snug">
           {tokens.map((tok, idx) => {
             if (!tok.isWord) {
               const trimmed = tok.text.trim();
@@ -4309,8 +4784,8 @@ export function VideoTab({
               if (idx > 0 && tokens[idx - 1]?.isWord) return null;
               return (
                 <span
-                  key={`sep-${cue.id}-${idx}`}
-                  className={`${activeWordsClass} font-medium text-[#F5B82E]`}
+                  key={`sep-${variant}-${cue.id}-${idx}`}
+                  className={`${activeWordsClass} font-semibold text-[#334155] dark:text-[#FDE68A]`}
                 >
                   {trimmed}
                 </span>
@@ -4327,10 +4802,10 @@ export function VideoTab({
 
             return (
               <span
-                key={`tok-${cue.id}-${idx}`}
-                className="inline-flex flex-col items-start"
+                key={`tok-${variant}-${cue.id}-${idx}`}
+                className="inline-flex flex-col items-center gap-0.5"
               >
-                <span className="text-[11px] sm:text-[12px] font-mono text-[#3B82F6] leading-tight whitespace-nowrap select-none">
+                <span className="text-[11px] font-mono text-[#2563EB] dark:text-[#60A5FA] leading-[1.25] pb-0.5 whitespace-nowrap select-none">
                   {wordIpa || '\u00A0'}
                 </span>
                 <span className="inline-flex items-baseline whitespace-nowrap">
@@ -4341,16 +4816,18 @@ export function VideoTab({
                       ev.stopPropagation();
                       void handleTapWord(tok.text, cue.en, ev);
                     }}
-                    className={`inline text-left ${activeWordsClass} font-medium leading-tight rounded-[4px] transition-colors cursor-pointer ${
+                    className={`inline text-left ${activeWordsClass} font-semibold leading-tight rounded-md px-0.5 -mx-0.5 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#FACC15] text-[#000000] px-1'
-                        : 'text-[#F5B82E] hover:bg-white/12'
+                        ? 'bg-[#FACC15] text-[#0B1220] px-1'
+                        : variant === 'transcript'
+                          ? 'text-[#0B1220] dark:text-[#FBBF24] hover:bg-[#2563EB]/12 dark:hover:bg-[#FBBF24]/20'
+                          : 'text-[#0B1220] dark:text-white hover:bg-[#2563EB]/12 dark:hover:bg-[#2563EB]/35 hover:text-[#1D4ED8] dark:hover:text-[#DBEAFE]'
                     }`}
                   >
                     {tok.text}
                   </button>
                   {trailingPunct && (
-                    <span className={`${activeWordsClass} font-medium text-[#F5B82E] select-none`}>
+                    <span className={`${activeWordsClass} font-semibold text-[#334155] dark:text-[#FBBF24] select-none`}>
                       {trailingPunct}
                     </span>
                   )}
@@ -4364,39 +4841,57 @@ export function VideoTab({
 
     return (
       <div
-        className={`leading-snug ${
-          isActive ? `${activeWordsClass} font-medium text-[#F5B82E]` : `${inactiveWordsClass} text-[#9A7B2C]`
+        className={`leading-relaxed ${
+          isActive
+            ? `${activeWordsClass} font-semibold text-[#0B1220] dark:text-white`
+            : `${inactiveWordsClass} font-medium text-[#475569] dark:text-[#CBD5E1]`
         }`}
       >
         {tokens.map((tok, idx) => {
           if (!tok.isWord) {
-            return <span key={`sep-plain-${cue.id}-${idx}`}>{tok.text}</span>;
+            const prevTok = tokens[idx - 1];
+            if (prevTok?.isWord && /^[.,!?;:)\]]+/.test(tok.text)) return null;
+            return <span key={`sep-plain-${variant}-${cue.id}-${idx}`}>{tok.text}</span>;
           }
+          const nextTok = tokens[idx + 1];
+          const gluedPunct =
+            nextTok && !nextTok.isWord && /^[.,!?;:)\]]+/.test(nextTok.text)
+              ? nextTok.text
+              : '';
           const cleanToken = tok.text.replace(/^[^A-Za-z]+|[^A-Za-z'-]+$/g, '');
           const lowerToken = cleanToken.toLowerCase();
           const isSelected =
             (selectedTapToken && lowerToken === selectedTapToken.toLowerCase()) ||
             (phraseMode && phraseTokens.some((pt) => pt.toLowerCase() === lowerToken));
-          return (
+          const btn = (
             <button
-              key={`tok-plain-${cue.id}-${idx}`}
+              key={`tok-plain-${variant}-${cue.id}-${idx}`}
               type="button"
               data-word-tap="true"
               onClick={(ev) => {
                 ev.stopPropagation();
                 void handleTapWord(tok.text, cue.en, ev);
               }}
-              className={`inline px-0 rounded-[4px] transition-colors cursor-pointer ${
+              className={`inline rounded-[4px] transition-colors cursor-pointer ${
                 isSelected
-                  ? 'bg-[#FACC15] text-[#000000] px-0.5'
+                  ? 'bg-[#FACC15] text-[#0B1220] px-1'
                   : isActive
-                    ? 'text-[#F5B82E] hover:bg-white/12'
-                    : 'text-[#9A7B2C] hover:text-[#F5B82E]'
+                    ? 'text-[#0B1220] dark:text-white hover:bg-[#2563EB]/12 dark:hover:bg-[#2563EB]/35 hover:text-[#1D4ED8] dark:hover:text-[#DBEAFE] px-[1px] -mx-[1px]'
+                    : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0B1220] dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10'
               }`}
             >
               {tok.text}
             </button>
           );
+          if (gluedPunct) {
+            return (
+              <span key={`grp-plain-${variant}-${cue.id}-${idx}`} className="whitespace-nowrap">
+                {btn}
+                {gluedPunct}
+              </span>
+            );
+          }
+          return btn;
         })}
       </div>
     );
@@ -4483,8 +4978,11 @@ export function VideoTab({
                     const shareUrl = activeVideo.youtubeId
                       ? `https://www.youtube.com/watch?v=${activeVideo.youtubeId}`
                       : window.location.href;
-                    void navigator.clipboard?.writeText(shareUrl);
-                    onNotifyInfo('Đã sao chép liên kết video.');
+                    void copyTextSafe(shareUrl).then((ok) => {
+                      onNotifyInfo(
+                        ok ? 'Đã sao chép liên kết video.' : 'Không thể sao chép tự động trên trình duyệt này.',
+                      );
+                    });
                   }}
                   aria-label="Chia sẻ video"
                   className="min-w-[38px] min-h-[38px] rounded-full bg-black/45 hover:bg-black/65 text-[#60A5FA] flex items-center justify-center cursor-pointer transition-colors"
@@ -4585,17 +5083,17 @@ export function VideoTab({
                     <span className="text-[16px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                       Full video
                     </span>
-                    <div className="flex items-center gap-2 text-[#64748B]">
-                      <span className="w-7 h-7 rounded-full border border-[#BAE6FD] bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center">
+                    <div className="flex items-center gap-1.5 text-[#64748B] dark:text-[#94A3B8]">
+                      <span className="w-7 h-7 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center">
                         <Headphones className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
-                      <span className="w-7 h-7 rounded-full border border-[#FED7AA] bg-[#FFF7ED] text-[#EA580C] flex items-center justify-center">
+                      <span className="w-7 h-7 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center">
                         <Mic className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
-                      <span className="w-7 h-7 rounded-full border border-[#DDD6FE] bg-[#F5F3FF] text-[#7C3AED] flex items-center justify-center">
+                      <span className="w-7 h-7 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center">
                         <PenLine className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
-                      <span className="w-7 h-7 rounded-full border border-[#BBF7D0] bg-[#F0FDF4] text-[#16A34A] flex items-center justify-center">
+                      <span className="w-7 h-7 rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] flex items-center justify-center">
                         <Users className="w-3.5 h-3.5" aria-hidden="true" />
                       </span>
                     </div>
@@ -4623,10 +5121,10 @@ export function VideoTab({
                   </div>
                 </button>
 
-                {/* LEARNING STEPS 5-Step Row (matching Screenshot 2) */}
+                {/* Learning Steps 5-Step Row */}
                 <div className="space-y-3">
-                  <h2 className="text-[14px] font-semibold tracking-wide text-[#475569] dark:text-[#94A3B8] uppercase">
-                    LEARNING STEPS
+                  <h2 className="font-display-serif text-[15px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+                    5 bước luyện sâu
                   </h2>
                   <div className="flex items-center justify-between gap-1 overflow-x-auto pb-1">
                     {(
@@ -4935,7 +5433,7 @@ export function VideoTab({
       aria-labelledby="player-video-title"
       className={
         stepMode === 'watch'
-          ? 'fixed inset-0 z-40 md:relative md:inset-auto md:z-auto md:min-h-[calc(100dvh-3.75rem)] bg-[#000000] text-white flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-0'
+          ? 'fixed inset-0 z-40 md:relative md:inset-auto md:z-auto md:min-h-[calc(100dvh-3.75rem)] bg-[#F3F3F0] dark:bg-[#070A12] text-[#0B1220] dark:text-[#F4F7FB] flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-8'
           : 'min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col px-3 py-2.5 md:px-6 md:py-4 space-y-3'
       }
     >
@@ -5007,81 +5505,170 @@ export function VideoTab({
         </div>
       )}
 
-      {/* SCREEN 3: PURE BLACK eJOY ACTIVE WATCH PLAYER (Matching Screenshot 3 & 4) */}
-      {stepMode === 'watch' && (
-        <div className="flex-1 min-h-0 flex flex-col max-w-6xl mx-auto w-full bg-[#000000] text-white">
+      {/* SCREEN 3: MODERN eJOY DUAL-SUBTITLE CINEMA PLAYER */}
+      {stepMode === 'watch' && (() => {
+        const keyVocabList = extractVideoKeyVocabulary(
+          activeVideo.cues,
+          lookupLocalVideoGlossary,
+          6,
+        );
+        const activeBookmarked = activeCue
+          ? notesForVideo.some((n) => n.cueId === activeCue.id)
+          : false;
+        const activeViBlurred = subMode === 'blur-vi' && !blurViRevealed;
+
+        return (
+        <div className="flex-1 min-h-0 flex flex-col max-w-[1340px] mx-auto w-full bg-[#F3F3F0] dark:bg-[#070A12] text-[#0B1220] dark:text-[#F4F7FB] md:px-6 md:pt-4 gap-0 md:gap-3.5">
           <h1 id="player-video-title" className="sr-only">
             {activeVideo.titleEn || activeVideo.titleVi}
           </h1>
 
-          {/* Top Bar: Done · Current Time · Blue Scrub Slider · Cue Counter */}
-          <div className="h-12 px-3 sm:px-4 bg-[#000000] border-b border-[#1C1C1E] flex items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeaking();
-                setIsPlaying(false);
-                try {
-                  ytPlayerRef.current?.pauseVideo?.();
-                } catch {
-                  // Ignore YT pause errors
-                }
-                setDefinedWord(null);
-                setSelectedTapToken(null);
-                setVideoScreen('detail');
-              }}
-              className="min-h-[36px] pr-2 text-[17px] font-medium text-white hover:text-[#60A5FA] cursor-pointer shrink-0 transition-colors"
+          {/* Top Bar: Clean Hualolend Header (Mobile merges Xong + Time + Scrubber + Count into 1 slim row) */}
+          <div className="flex flex-col gap-2 bg-white dark:bg-[#0F1523] md:bg-transparent md:dark:bg-transparent border-b border-slate-900/10 dark:border-white/10 md:border-b-0 shrink-0">
+            <div className="h-12 md:h-auto px-3 md:px-0 flex items-center justify-between gap-2.5 md:gap-3">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setIsPlaying(false);
+                    try {
+                      ytPlayerRef.current?.pauseVideo?.();
+                    } catch {
+                      // Ignore YT pause errors
+                    }
+                    setDefinedWord(null);
+                    setSelectedTapToken(null);
+                    setVideoScreen('detail');
+                  }}
+                  className="min-h-[34px] md:min-h-[36px] px-2 md:px-2.5 rounded-xl md:border md:border-slate-900/10 md:dark:border-white/10 md:bg-white md:dark:bg-[#0F1523] hover:border-[#2563EB]/45 text-[14px] md:text-[13.5px] font-semibold text-[#0B1220] dark:text-white inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                >
+                  <ArrowLeft className="w-4 h-4 md:hidden" aria-hidden="true" />
+                  <ArrowLeft className="hidden md:block w-4 h-4" aria-hidden="true" />
+                  <span>Xong</span>
+                </button>
+
+                {/* Mobile inline timeline scrubber directly inside top bar */}
+                <div className="flex md:hidden items-center gap-2 flex-1 min-w-0">
+                  <span className="text-[11.5px] font-mono text-[#566074] dark:text-[#94A3B8] tabular-nums shrink-0">
+                    {formatPlaybackTime(currentTime)}
+                  </span>
+                  <label htmlFor="video-scrubber-mobile" className="sr-only">
+                    Thanh thời gian video
+                  </label>
+                  <input
+                    id="video-scrubber-mobile"
+                    type="range"
+                    min={0}
+                    max={Math.max(1, effectiveDurationSec)}
+                    step={0.5}
+                    value={Math.min(currentTime, Math.max(1, effectiveDurationSec))}
+                    onChange={(e) => seekPlaybackTo(Number(e.target.value), false)}
+                    className="flex-1 min-w-[60px] h-1.5 accent-[#2563EB] cursor-pointer"
+                  />
+                </div>
+
+                {/* Desktop title + CEFR level */}
+                <div className="hidden md:flex min-w-0 items-center gap-2">
+                  <span className="font-mono text-[12px] font-bold text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+                    {activeVideo.level}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                    ·
+                  </span>
+                  <p className="text-[16px] font-display-serif font-bold text-[#0B1220] dark:text-white truncate">
+                    {activeVideo.titleEn || activeVideo.titleVi}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={onGoToCapture}
+                  className="hidden sm:inline-flex min-h-[36px] px-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-white dark:bg-[#0F1523] hover:border-[#2563EB]/45 text-[12.5px] font-semibold text-[#334155] dark:text-slate-200 items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Camera className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                  <span>Camera</span>
+                </button>
+                <span className="lg:hidden text-[12px] font-mono font-medium text-[#566074] dark:text-[#94A3B8] tabular-nums shrink-0">
+                  {Math.max(1, activeCueIndex + 1)}/{activeVideo.cues.length}
+                </span>
+              </div>
+            </div>
+
+            {/* Clean Hualo Video 5-Step Underline Ribbon (Desktop) */}
+            <div
+              role="tablist"
+              aria-label="5 bước luyện video"
+              className="hidden lg:flex items-center gap-6 border-b border-slate-900/10 dark:border-white/10 shrink-0"
             >
-              Done
-            </button>
-
-            <span className="text-[13px] font-medium text-white/90 tabular-nums shrink-0">
-              {formatPlaybackTime(currentTime)}
-            </span>
-
-            <label htmlFor="video-scrubber" className="sr-only">
-              Thanh thời gian video
-            </label>
-            <input
-              id="video-scrubber"
-              type="range"
-              min={0}
-              max={Math.max(1, effectiveDurationSec)}
-              step={0.5}
-              value={Math.min(currentTime, Math.max(1, effectiveDurationSec))}
-              onChange={(e) => seekPlaybackTo(Number(e.target.value), false)}
-              className="flex-1 h-1 accent-[#2563EB] cursor-pointer"
-            />
-
-            <span className="text-[13px] font-medium text-white/90 tabular-nums shrink-0">
-              {Math.max(1, activeCueIndex + 1)}/{activeVideo.cues.length}
-            </span>
+              {(
+                [
+                  { id: 'watch', label: 'Xem & Nghe', icon: Headphones },
+                  { id: 'quiz', label: 'Điền từ', icon: Gamepad2 },
+                  { id: 'shadow', label: 'Nhại giọng', icon: Mic },
+                  { id: 'write', label: 'Viết lại', icon: PenLine },
+                  { id: 'roleplay', label: 'Nhập vai', icon: Users },
+                ] as const
+              ).map((tab) => {
+                const Icon = tab.icon;
+                const active = stepMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      stopSpeaking();
+                      setIsPlaying(false);
+                      setAiCoachFeedback(null);
+                      setAiCoachError(null);
+                      setStepMode(tab.id);
+                    }}
+                    className={`min-h-[38px] pb-2 text-[13.5px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border-b-2 -mb-px ${
+                      active
+                        ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA] font-bold'
+                        : 'border-transparent text-[#566074] dark:text-[#94A3B8] font-medium hover:text-[#0B1220] dark:hover:text-white'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          {/* Main Responsive Black Theater: Mobile stacked (Video -> AutoScroll -> Transcript), Desktop 2-col */}
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-            {/* Clean 16:9 YouTube Video (NO subtitles blocking video picture!) */}
-            <div className="lg:col-span-7 flex flex-col bg-[#000000]">
+          {/* Main Balanced 2-Column eJOY Theater (Zero dead black void!) */}
+          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-0 md:gap-4 min-h-0">
+            {/* LEFT COLUMN: 16:9 Video + Signature Interactive Dual-Subtitle Stage + Controls + Key Vocab */}
+            <div className="lg:col-span-7 flex flex-col gap-0 md:gap-3 min-w-0">
+              {/* 16:9 Video Stage */}
               {activeVideo.youtubeId && useYoutubeEmbed ? (
-                <div className="relative w-full aspect-video bg-[#000000]">
+                <div className="relative w-full aspect-video bg-black md:rounded-2xl overflow-hidden md:ring-1 md:ring-slate-900/10 md:dark:ring-white/10 md:shadow-md">
                   {ytEmbedErrorCode === 101 || ytEmbedErrorCode === 150 ? (
-                    <div className="relative w-full h-full flex flex-col items-center justify-center p-6 text-center gap-3">
+                    <div className="relative w-full h-full flex flex-col items-center justify-center p-3 sm:p-6 text-center gap-2 sm:gap-3">
                       <img
                         src={activeVideo.coverImageUrl}
                         alt={activeVideo.titleVi}
                         className="absolute inset-0 w-full h-full object-cover opacity-35"
                       />
-                      <div className="absolute inset-0 bg-[#000000]/75" />
-                      <div className="relative z-10 max-w-md space-y-2.5">
-                        <p className="text-[16px] font-semibold text-white">
+                      <div className="absolute inset-0 bg-[#0B0F19]/92 backdrop-blur-[3px]" />
+                      <div className="relative z-10 max-w-md space-y-2 sm:space-y-3">
+                        <p className="text-[13.5px] sm:text-[16px] font-semibold text-white leading-snug">
                           Chủ kênh này chỉ cho phát hình trực tiếp trên YouTube
                         </p>
-                        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                        <p className="hidden sm:block text-[13px] text-[#CBD5E1]">
+                          Bạn vẫn có thể nghe giọng đọc kèm phụ đề song ngữ tương tác ngay bên dưới.
+                        </p>
+                        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 pt-0.5 sm:pt-1">
                           <a
                             href={`https://www.youtube.com/watch?v=${activeVideo.youtubeId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="min-h-[40px] px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[14px] font-semibold inline-flex items-center gap-1.5"
+                            className="min-h-[34px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-white/12 hover:bg-white/20 text-white text-[12.5px] sm:text-[13.5px] font-semibold inline-flex items-center gap-1.5 transition-colors"
                           >
                             Mở trên YouTube ↗
                           </a>
@@ -5092,16 +5679,16 @@ export function VideoTab({
                               setYtEmbedErrorCode(null);
                               setIsPlaying(true);
                             }}
-                            className="min-h-[40px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold cursor-pointer"
+                            className="min-h-[34px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] sm:text-[13.5px] font-semibold cursor-pointer transition-colors"
                           >
-                            Nghe giọng đọc kèm phụ đề
+                            Nghe kèm phụ đề
                           </button>
                         </div>
                       </div>
                     </div>
                   ) : ytApiFallback ? (
                     <iframe
-                      src={`https://www.youtube.com/embed/${activeVideo.youtubeId}?rel=0&modestbranding=1&playsinline=1&cc_load_policy=0&enablejsapi=1`}
+                      src={`https://www.youtube.com/embed/${activeVideo.youtubeId}?rel=0&modestbranding=1&playsinline=1&cc_load_policy=0&cc_lang_pref=en&enablejsapi=1`}
                       title={activeVideo.titleVi}
                       className="w-full h-full border-0"
                       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -5117,7 +5704,7 @@ export function VideoTab({
                       <button
                         type="button"
                         onClick={toggleMainPlayback}
-                        className="min-h-[36px] px-3 py-1 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[36px] px-3.5 py-1 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                         <span>Tiếp tục</span>
@@ -5126,7 +5713,7 @@ export function VideoTab({
                   )}
                 </div>
               ) : (
-                <div className="relative w-full aspect-video overflow-hidden bg-black">
+                <div className="relative w-full aspect-video overflow-hidden bg-black md:rounded-2xl md:ring-1 md:ring-slate-900/10 md:dark:ring-white/10 md:shadow-md">
                   <img
                     src={activeVideo.coverImageUrl}
                     alt={activeVideo.titleVi}
@@ -5139,7 +5726,9 @@ export function VideoTab({
                     type="button"
                     onClick={toggleMainPlayback}
                     aria-label={isPlaying ? 'Tạm dừng' : 'Phát audio'}
-                    className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-white/90 text-[#0F172A] flex items-center justify-center shadow-xl cursor-pointer"
+                    className={`absolute left-1/2 -translate-x-1/2 ${
+                      activeCue && subMode !== 'off' ? 'top-[36%]' : 'top-1/2'
+                    } -translate-y-1/2 w-14 h-14 rounded-full bg-white/95 hover:bg-white text-[#0B1220] flex items-center justify-center shadow-xl cursor-pointer transition-transform hover:scale-105`}
                   >
                     {isPlaying ? (
                       <Pause className="w-6 h-6" aria-hidden="true" />
@@ -5147,65 +5736,313 @@ export function VideoTab({
                       <Play className="w-6 h-6 fill-current ml-0.5" aria-hidden="true" />
                     )}
                   </button>
+                  {activeCue && subMode !== 'off' && (
+                    <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4 bg-gradient-to-t from-black/95 via-black/75 to-transparent text-center space-y-1 pointer-events-auto">
+                      <p className="text-[14px] sm:text-[16px] font-semibold text-white leading-snug drop-shadow">
+                        {activeCue.en}
+                      </p>
+                      {(subMode === 'dual' || subMode === 'blur-vi') && activeCue.vi && (
+                        <p
+                          onClick={() => {
+                            if (subMode === 'blur-vi') setBlurViRevealed((v) => !v);
+                          }}
+                          className={`text-[12.5px] sm:text-[13.5px] leading-snug transition-all ${
+                            activeViBlurred
+                              ? 'text-[#CBD5E1] blur-[4px] hover:blur-none select-none cursor-pointer'
+                              : 'text-[#93C5FD]'
+                          }`}
+                        >
+                          {activeCue.vi}
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 
-              {/* Subtle Desktop Micro-Transport Bar */}
-              <div className="hidden lg:flex items-center justify-between gap-3 px-4 py-2.5 bg-[#09090B] border-t border-[#1C1C1E] text-[13px] text-white/80">
-                <div className="flex items-center gap-2 min-w-0">
-                  <button
-                    type="button"
-                    aria-label="Câu trước"
-                    onClick={() => jumpToCue(Math.max(0, activeCueIndex - 1), true)}
-                    className="min-w-[32px] min-h-[32px] rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <SkipBack className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
-                    onClick={toggleMainPlayback}
-                    className="min-w-[36px] min-h-[32px] rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center cursor-pointer"
-                  >
-                    {isPlaying ? (
-                      <Pause className="w-4 h-4" aria-hidden="true" />
-                    ) : (
-                      <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Câu sau"
-                    onClick={() =>
-                      jumpToCue(Math.min(activeVideo.cues.length - 1, activeCueIndex + 1), true)
-                    }
-                    className="min-w-[32px] min-h-[32px] rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <SkipForward className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <span className="truncate font-medium pl-1">
-                    {activeVideo.titleEn || activeVideo.titleVi}
-                  </span>
+              {/* Desktop eJOY Interactive Dual-Subtitle Stage (directly beneath the video!) */}
+              {activeCue && subMode !== 'off' && (
+                <div className="hidden md:flex flex-col gap-2.5 rounded-2xl bg-white dark:bg-[#0F1523] border border-slate-900/10 dark:border-white/10 p-4 shadow-sm">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      {renderAlignedTranscriptEnglish(activeCue, true, 'stage')}
+                      {(subMode === 'dual' || subMode === 'blur-vi') && activeCue.vi && (
+                        <p
+                          onClick={() => {
+                            if (subMode === 'blur-vi') setBlurViRevealed((v) => !v);
+                          }}
+                          className={`text-[15px] sm:text-[16px] leading-snug transition-all ${
+                            activeViBlurred
+                              ? 'text-[#64748B] dark:text-[#94A3B8] blur-[5px] hover:blur-none select-none cursor-pointer'
+                              : 'text-[#334155] dark:text-[#CBD5E1]'
+                          }`}
+                        >
+                          {activeCue.vi}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        aria-label="Nghe câu hiện tại"
+                        title="Nghe lại câu này"
+                        onClick={() => {
+                          if (activeCue.en) {
+                            speakEnglishWord(activeCue.en, playbackRate, { onError: onNoVoice }, dictAccent);
+                          }
+                        }}
+                        className="w-9 h-9 rounded-xl bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#2563EB] dark:text-[#93C5FD] flex items-center justify-center cursor-pointer transition-colors"
+                      >
+                        <Volume2 className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleSaveCueNote(
+                            activeCue.id,
+                            activeCue.startSec,
+                            activeCue.en,
+                            activeCue.vi,
+                          )
+                        }
+                        aria-label={activeBookmarked ? 'Bỏ ghim câu' : 'Ghim câu hay'}
+                        title={activeBookmarked ? 'Đã ghim câu' : 'Ghim câu hay'}
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer transition-colors ${
+                          activeBookmarked
+                            ? 'bg-[#10B981] text-white'
+                            : 'bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#334155] dark:text-white/85'
+                        }`}
+                      >
+                        {activeBookmarked ? (
+                          <Check className="w-4 h-4" aria-hidden="true" />
+                        ) : (
+                          <Bookmark className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Timeline + Unified Study Controls inside the Stage */}
+                  <div className="pt-2.5 border-t border-slate-900/[0.08] dark:border-white/10 space-y-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-[12px] font-mono text-[#566074] dark:text-[#94A3B8] tabular-nums w-10 shrink-0">
+                        {formatPlaybackTime(currentTime)}
+                      </span>
+                      <label htmlFor="video-scrubber" className="sr-only">
+                        Thanh thời gian video
+                      </label>
+                      <input
+                        id="video-scrubber"
+                        type="range"
+                        min={0}
+                        max={Math.max(1, effectiveDurationSec)}
+                        step={0.5}
+                        value={Math.min(currentTime, Math.max(1, effectiveDurationSec))}
+                        onChange={(e) => seekPlaybackTo(Number(e.target.value), false)}
+                        className="flex-1 h-1.5 accent-[#2563EB] cursor-pointer"
+                      />
+                      <span className="text-[12px] font-mono text-[#566074] dark:text-[#94A3B8] tabular-nums w-10 text-right shrink-0">
+                        {formatPlaybackTime(effectiveDurationSec)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          aria-label="Câu trước"
+                          onClick={() => jumpToCue(Math.max(0, activeCueIndex - 1), true)}
+                          className="w-9 h-9 rounded-xl bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#0B1220] dark:text-white flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <SkipBack className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+                          onClick={toggleMainPlayback}
+                          className="min-w-[44px] h-9 px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          {isPlaying ? (
+                            <Pause className="w-4 h-4" aria-hidden="true" />
+                          ) : (
+                            <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                          )}
+                          <span>{isPlaying ? 'Dừng' : 'Phát'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Câu sau"
+                          onClick={() =>
+                            jumpToCue(Math.min(activeVideo.cues.length - 1, activeCueIndex + 1), true)
+                          }
+                          className="w-9 h-9 rounded-xl bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#0B1220] dark:text-white flex items-center justify-center cursor-pointer transition-colors"
+                        >
+                          <SkipForward className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                        <span className="text-[12px] text-[#566074] dark:text-[#94A3B8] tabular-nums pl-1.5">
+                          Câu {Math.max(1, activeCueIndex + 1)}/{activeVideo.cues.length}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setLoopCue((v) => !v)}
+                          aria-pressed={loopCue}
+                          className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                            loopCue
+                              ? 'bg-[#2563EB] text-white'
+                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                          }`}
+                        >
+                          <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Lặp câu</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAutoPauseCue((v) => !v);
+                            lastAutoPausedCueIdRef.current = null;
+                            setAutoPausedCueLabel(false);
+                          }}
+                          aria-pressed={autoPauseCue}
+                          className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold cursor-pointer transition-colors ${
+                            autoPauseCue
+                              ? 'bg-[#059669] text-white'
+                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                          }`}
+                        >
+                          Tự dừng
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSubMode((m) =>
+                              m === 'dual' ? 'blur-vi' : m === 'blur-vi' ? 'en' : m === 'en' ? 'off' : 'dual',
+                            )
+                          }
+                          className="min-h-[34px] px-2.5 rounded-lg bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#334155] dark:text-[#CBD5E1] text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Subtitles className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>
+                            {subMode === 'dual'
+                              ? 'Song ngữ'
+                              : subMode === 'blur-vi'
+                                ? 'Mờ Việt'
+                                : subMode === 'en'
+                                  ? 'Chỉ Anh'
+                                  : 'Tắt phụ đề'}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={cyclePlaybackRate}
+                          title="Đổi tốc độ phát (0.5x → 1.5x)"
+                          aria-pressed={playbackRate !== 1}
+                          className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold tabular-nums cursor-pointer transition-colors ${
+                            playbackRate !== 1
+                              ? 'bg-[#2563EB] text-white'
+                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                          }`}
+                        >
+                          {playbackRate === 1 ? '1x' : `${playbackRate}x`}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setShowSubSettings((v) => !v)}
+                          aria-expanded={showSubSettings}
+                          aria-label="Tùy chỉnh phụ đề"
+                          className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                            showSubSettings
+                              ? 'bg-[#2563EB] text-white'
+                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                          }`}
+                        >
+                          <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Tùy chỉnh</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <span className="text-[12px] text-white/55 shrink-0">
-                  Bấm từ bất kỳ để tra · Giữ Shift + bấm nhiều từ để tra cụm
-                </span>
-              </div>
+              )}
+
+              {/* Restore Subtitle Button when subMode === 'off' on desktop */}
+              {subMode === 'off' && (
+                <div className="hidden md:flex items-center justify-between gap-3 rounded-2xl bg-white dark:bg-[#0F1523] border border-slate-900/10 dark:border-white/10 px-4 py-3 shadow-sm">
+                  <span className="text-[13.5px] text-[#566074] dark:text-[#94A3B8]">
+                    Đang tắt phụ đề để luyện nghe thuần.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSubMode('dual')}
+                    className="min-h-[34px] px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold cursor-pointer"
+                  >
+                    Bật song ngữ
+                  </button>
+                </div>
+              )}
+
+              {/* Key Vocabulary Quick Lookup Row (Desktop — wrapped cleanly so zero words clip) */}
+              {keyVocabList.length > 0 && (
+                <div className="hidden md:block space-y-1">
+                  <div className="flex items-start gap-3 rounded-2xl bg-white dark:bg-[#0F1523] border border-slate-900/10 dark:border-white/10 px-4 py-2 shadow-xs">
+                    <span className="text-[12px] font-semibold text-[#566074] dark:text-[#94A3B8] shrink-0 pt-1">
+                      Từ nổi bật:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+                      {keyVocabList.map((item) => {
+                        const ipaText = getWordIpa(item.word);
+                        return (
+                          <button
+                            key={item.word}
+                            type="button"
+                            data-word-tap="true"
+                            title={item.meaningVi}
+                            onClick={(ev) => {
+                              const r = ev.currentTarget.getBoundingClientRect();
+                              void lookupTermOrPhrase(
+                                item.word,
+                                item.exampleEn || activeCue?.en || item.word,
+                                {
+                                  top: r.top,
+                                  bottom: r.bottom,
+                                  left: r.left,
+                                  right: r.right,
+                                },
+                              );
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-slate-900/[0.045] dark:bg-white/8 hover:bg-[#2563EB]/12 dark:hover:bg-[#2563EB]/30 text-[12.5px] whitespace-nowrap cursor-pointer transition-colors"
+                          >
+                            <span className="font-semibold text-[#0B1220] dark:text-white">{item.word}</span>
+                            {ipaText && (
+                              <span className="text-[#2563EB] dark:text-[#93C5FD]/85 font-mono text-[11px] ml-1.5">
+                                {ipaText}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <p className="hidden lg:block text-[11.5px] text-[#64748B] px-1">
+                    Phím tắt: Space phát/dừng · ←/→ chuyển câu · R lặp câu · S đổi phụ đề · M ẩn/hiện Việt
+                  </p>
+                </div>
+              )}
             </div>
 
-            {/* Right / Lower Column: Auto scroll Row + Pure Black Scrolling Transcript */}
-            <div className="lg:col-span-5 flex flex-col min-h-0 lg:border-l lg:border-[#1C1C1E] bg-[#000000]">
-              {/* Auto scroll [On] Row (matching Screenshot 3) */}
-              <div className="px-3.5 sm:px-4 py-2 bg-[#000000] border-y border-[#1C1C1E] flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2 min-w-0 text-[12px]">
-                  {(ytCuesUpgrading || loadingNextChunk) ? (
-                    <span className="inline-flex items-center gap-1.5 text-[#60A5FA] font-medium truncate">
-                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
-                      <span>
-                        {ytCuesUpgrading ? 'Đang đồng bộ phụ đề...' : 'Đang nạp đoạn tiếp...'}
-                      </span>
-                    </span>
-                  ) : isLiveGuideOnly && activeVideo.youtubeId ? (
+            {/* RIGHT COLUMN: Cohesive Hualo Bilingual Scrolling Transcript Panel */}
+            <div className="lg:col-span-5 flex flex-col min-h-0 bg-white dark:bg-[#0F1523] md:rounded-2xl md:border md:border-slate-900/10 md:dark:border-white/10 overflow-hidden shadow-sm lg:max-h-[calc(100dvh-7.75rem)]">
+              {/* Compact Single-Row Transcript Header */}
+              <div className="px-3 sm:px-4 py-2 bg-white dark:bg-[#0F1523] border-y md:border-t-0 border-slate-900/[0.08] dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  {isLiveGuideOnly && activeVideo.youtubeId ? (
                     <button
                       type="button"
                       disabled={generatingAiSubs}
@@ -5214,61 +6051,135 @@ export function VideoTab({
                           currentTime > 5 ? Math.floor(currentTime) : 0,
                         )
                       }
-                      className="text-[#60A5FA] font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline"
+                      className="text-[12.5px] text-[#2563EB] dark:text-[#60A5FA] font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline whitespace-nowrap"
                     >
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{generatingAiSubs ? 'Đang tạo phụ đề...' : 'Tạo phụ đề AI'}</span>
-                    </button>
-                  ) : activeVideo.hasMoreChunks && activeVideo.youtubeId ? (
-                    <button
-                      type="button"
-                      onClick={() => void handleLoadNextYoutubeChunk()}
-                      className="text-[#60A5FA] font-medium hover:underline cursor-pointer truncate"
-                    >
-                      + Nạp thêm từ {formatPlaybackTime(activeVideo.transcribedUntilSec ?? activeVideo.cues[activeVideo.cues.length - 1]?.endSec ?? 0)}
+                      <span>{generatingAiSubs ? 'Đang tạo...' : 'Tạo phụ đề AI'}</span>
                     </button>
                   ) : (
-                    <span className="text-white/45 truncate">
-                      {activeCue?.speaker || 'Chạm từng từ để tra nghĩa'}
-                    </span>
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-900/[0.05] dark:bg-white/[0.07]" role="tablist" aria-label="Lọc danh sách câu phụ đề">
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={transcriptFilter === 'all'}
+                        onClick={() => setTranscriptFilter('all')}
+                        className={`px-2 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
+                          transcriptFilter === 'all'
+                            ? 'bg-[#2563EB] text-white'
+                            : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white'
+                        }`}
+                      >
+                        Tất cả ({activeVideo.cues.length})
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={transcriptFilter === 'pinned'}
+                        onClick={() => setTranscriptFilter('pinned')}
+                        className={`px-2 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
+                          transcriptFilter === 'pinned'
+                            ? 'bg-[#10B981] text-white'
+                            : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white'
+                        }`}
+                      >
+                        Đã ghim ({notesForVideo.length})
+                      </button>
+                    </div>
+                  )}
+                  {(ytCuesUpgrading || loadingNextChunk) && (
+                    <Loader2
+                      className="w-3.5 h-3.5 animate-spin text-[#2563EB] dark:text-[#60A5FA] shrink-0"
+                      aria-label={ytCuesUpgrading ? 'Đang đồng bộ phụ đề' : 'Đang nạp đoạn tiếp'}
+                    />
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={autoScrollTranscript}
-                  onClick={() => setAutoScrollTranscript((v) => !v)}
-                  className="inline-flex items-center gap-2 cursor-pointer shrink-0"
-                >
-                  <span className="text-[13px] font-medium text-white/75">Auto scroll</span>
-                  <span
-                    className={`relative inline-flex items-center w-11 h-6 rounded-full transition-colors ${
-                      autoScrollTranscript ? 'bg-[#2563EB]' : 'bg-[#3F3F46]'
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowInlineTranscriptSearch((v) => {
+                        if (v) setTranscriptQuery('');
+                        return !v;
+                      });
+                    }}
+                    aria-label={showInlineTranscriptSearch ? 'Đóng tìm phụ đề' : 'Tìm trong phụ đề'}
+                    aria-expanded={showInlineTranscriptSearch}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                      showInlineTranscriptSearch || transcriptQuery
+                        ? 'bg-[#2563EB] text-white'
+                        : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
                     }`}
                   >
+                    <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoScrollTranscript}
+                    onClick={() => setAutoScrollTranscript((v) => !v)}
+                    className="inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  >
+                    <span className="text-[12px] font-medium text-[#475569] dark:text-[#CBD5E1] whitespace-nowrap">Tự cuộn</span>
                     <span
-                      className={`absolute left-1 text-[9px] font-bold text-white transition-opacity ${
-                        autoScrollTranscript ? 'opacity-100' : 'opacity-0'
+                      className={`relative inline-flex items-center w-9 h-5 rounded-full transition-colors ${
+                        autoScrollTranscript ? 'bg-[#2563EB]' : 'bg-slate-300 dark:bg-[#334155]'
                       }`}
                     >
-                      On
+                      <span
+                        className={`inline-block w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                          autoScrollTranscript ? 'translate-x-[18px]' : 'translate-x-0.5'
+                        }`}
+                      />
                     </span>
-                    <span
-                      className={`inline-block w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                        autoScrollTranscript ? 'translate-x-[22px]' : 'translate-x-0.5'
-                      }`}
-                    />
-                  </span>
-                </button>
+                  </button>
+                </div>
               </div>
+
+              {(showInlineTranscriptSearch || transcriptQuery || transcriptFilter === 'pinned') && (
+                <div className="px-3.5 sm:px-4 py-2 bg-[#F8FAFC] dark:bg-[#0B101B] border-b border-slate-900/[0.07] dark:border-white/[0.08] space-y-1.5 shrink-0">
+                  {showInlineTranscriptSearch && (
+                  <div className="relative">
+                    <Search
+                      className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={transcriptQuery}
+                      onChange={(e) => setTranscriptQuery(e.target.value)}
+                      placeholder="Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..."
+                      aria-label="Tìm trong phụ đề song ngữ"
+                      autoFocus
+                      className="w-full h-9 pl-8 pr-8 rounded-lg bg-white dark:bg-[#111827] border border-slate-900/15 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#3B82F6] text-[13px] text-[#0B1220] dark:text-white placeholder:text-[#94A3B8] dark:placeholder:text-[#64748B] outline-none"
+                    />
+                    {transcriptQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setTranscriptQuery('')}
+                        aria-label="Xóa từ khóa tìm phụ đề"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0B1220] dark:text-[#94A3B8] dark:hover:text-white p-1 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                )}
+                  {(transcriptQuery || transcriptFilter === 'pinned') && (
+                    <div className="text-[11.5px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                      Hiển thị {filteredTranscriptCues.length} câu
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Optional Phrase Selection Strip */}
               {phraseMode && (
-                <div className="px-3.5 py-2 bg-[#111827] border-b border-[#27272A] flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                <div className="px-3.5 py-2 bg-amber-50 dark:bg-[#1E293B] border-b border-amber-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[#FACC15] font-semibold shrink-0">Cụm từ:</span>
-                    <span className="text-white font-bold truncate">
+                    <span className="text-amber-700 dark:text-[#FACC15] font-semibold shrink-0">Cụm từ:</span>
+                    <span className="text-[#0B1220] dark:text-white font-bold truncate">
                       {phraseTokens.length > 0
                         ? `"${phraseTokens.join(' ')}"`
                         : 'Chạm 2–4 từ liên tiếp'}
@@ -5292,7 +6203,7 @@ export function VideoTab({
                             },
                           );
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-[#FACC15] text-black font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[#FACC15] text-[#0B1220] font-bold cursor-pointer"
                       >
                         Tra cụm
                       </button>
@@ -5303,7 +6214,7 @@ export function VideoTab({
                         setPhraseMode(false);
                         setPhraseTokens([]);
                       }}
-                      className="px-2 py-1 rounded-lg bg-white/10 text-white/80 cursor-pointer"
+                      className="px-2 py-1 rounded-lg bg-slate-900/10 dark:bg-white/10 text-[#0B1220] dark:text-white/80 cursor-pointer"
                     >
                       Xong
                     </button>
@@ -5311,7 +6222,7 @@ export function VideoTab({
                 </div>
               )}
 
-              {/* Pure Black Scrolling Interactive Transcript (Matching Screenshot 3) */}
+              {/* Scrolling Interactive Bilingual Transcript Rows */}
               <div
                 ref={transcriptListRef}
                 onWheel={() => {
@@ -5320,12 +6231,21 @@ export function VideoTab({
                 onTouchMove={() => {
                   manualTranscriptScrollPauseUntilRef.current = Date.now() + 3500;
                 }}
-                className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#1C1C1E] bg-[#000000] lg:max-h-[460px]"
+                className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-900/[0.07] dark:divide-white/[0.06] bg-white dark:bg-[#0F1523]"
               >
                 {filteredTranscriptCues.length === 0 ? (
-                  <p className="text-[14px] text-white/60 py-8 text-center">
-                    Không tìm thấy câu khớp &ldquo;{transcriptQuery}&rdquo;.
-                  </p>
+                  <div className="py-10 px-4 text-center space-y-2">
+                    <p className="text-[14px] text-[#566074] dark:text-[#94A3B8]">
+                      {transcriptFilter === 'pinned' && !transcriptQuery
+                        ? 'Bạn chưa ghim câu nào trong video này.'
+                        : `Không tìm thấy câu khớp “${transcriptQuery}”.`}
+                    </p>
+                    {transcriptFilter === 'pinned' && !transcriptQuery && (
+                      <p className="text-[12.5px] text-[#64748B]">
+                        Di chuột vào câu bất kỳ hoặc chạm nút + để lưu câu hay.
+                      </p>
+                    )}
+                  </div>
                 ) : (
                   filteredTranscriptCues.map(({ cue, index }) => {
                     const isActive = index === activeCueIndex;
@@ -5337,56 +6257,70 @@ export function VideoTab({
                         key={cue.id}
                         ref={isActive ? activeCueItemRef : undefined}
                         onClick={() => jumpToCue(index, true)}
-                        className={`px-4 py-3.5 transition-colors cursor-pointer ${
-                          isActive ? 'bg-[#000000]' : 'bg-[#000000] hover:bg-[#0A0A0D]'
+                        className={`group px-3.5 sm:px-4 py-3 transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[#2563EB]/[0.07] dark:bg-[#60A5FA]/[0.12]'
+                            : 'hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.04]'
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1 space-y-2">
-                            {subMode !== 'off' && renderAlignedTranscriptEnglish(cue, isActive)}
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            className={`text-[11px] font-mono tabular-nums pt-1 w-9 shrink-0 ${
+                              isActive ? 'text-[#2563EB] dark:text-[#60A5FA] font-bold' : 'text-[#94A3B8] dark:text-[#64748B]'
+                            }`}
+                          >
+                            {formatPlaybackTime(cue.startSec)}
+                          </span>
 
-                            {isActive &&
-                              (subMode === 'dual' || subMode === 'blur-vi') &&
-                              cue.vi && (
-                                <p
-                                  onClick={(ev) => {
-                                    if (subMode === 'blur-vi') {
-                                      ev.stopPropagation();
-                                      setBlurViRevealed((v) => !v);
-                                    }
-                                  }}
-                                  className={`text-[15px] sm:text-[16px] leading-snug transition-all ${
-                                    isViBlurred
-                                      ? 'text-white/65 blur-[5px] hover:blur-none select-none'
-                                      : 'text-white'
-                                  }`}
-                                >
-                                  {cue.vi}
-                                </p>
-                              )}
+                          <div className="min-w-0 flex-1 space-y-1">
+                            {subMode !== 'off' && renderAlignedTranscriptEnglish(cue, isActive, 'transcript')}
+
+                            {(subMode === 'dual' || subMode === 'blur-vi') && cue.vi && (
+                              <p
+                                onClick={(ev) => {
+                                  if (subMode === 'blur-vi') {
+                                    ev.stopPropagation();
+                                    setBlurViRevealed((v) => !v);
+                                  }
+                                }}
+                                className={`leading-snug transition-all ${
+                                  isActive
+                                    ? 'text-[13.5px] sm:text-[14px] text-[#1D4ED8] dark:text-[#93C5FD]'
+                                    : 'text-[12.5px] text-[#64748B] dark:text-[#94A3B8]/80'
+                                } ${
+                                  isViBlurred && isActive
+                                    ? 'blur-[4px] hover:blur-none select-none'
+                                    : isViBlurred
+                                      ? 'blur-[4px] select-none'
+                                      : ''
+                                }`}
+                              >
+                                {cue.vi}
+                              </p>
+                            )}
                           </div>
 
-                          {isActive && (
-                            <button
-                              type="button"
-                              onClick={(ev) => {
-                                ev.stopPropagation();
-                                toggleSaveCueNote(cue.id, cue.startSec, cue.en, cue.vi);
-                              }}
-                              aria-label={isBookmarked ? 'Bỏ ghim câu' : 'Ghim câu hay'}
-                              className={`w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 cursor-pointer transition-colors ${
-                                isBookmarked
-                                  ? 'border-[#10B981] bg-[#10B981] text-white'
-                                  : 'border-white/85 text-white hover:bg-white/15'
-                              }`}
-                            >
-                              {isBookmarked ? (
-                                <Check className="w-4 h-4" aria-hidden="true" />
-                              ) : (
-                                <Plus className="w-4 h-4" aria-hidden="true" />
-                              )}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              toggleSaveCueNote(cue.id, cue.startSec, cue.en, cue.vi);
+                            }}
+                            aria-label={isBookmarked ? 'Bỏ ghim câu' : 'Ghim câu hay'}
+                            className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 cursor-pointer transition-all ${
+                              isBookmarked
+                                ? 'bg-[#10B981] text-white opacity-100'
+                                : isActive
+                                  ? 'bg-slate-900/[0.08] dark:bg-white/10 text-[#334155] dark:text-white hover:bg-slate-900/15 dark:hover:bg-white/20 opacity-100'
+                                  : 'bg-slate-900/[0.05] dark:bg-white/5 text-[#64748B] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white opacity-0 group-hover:opacity-100'
+                            }`}
+                          >
+                            {isBookmarked ? (
+                              <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            ) : (
+                              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                          </button>
                         </div>
                       </div>
                     );
@@ -5394,12 +6328,12 @@ export function VideoTab({
                 )}
 
                 {activeVideo.hasMoreChunks && activeVideo.youtubeId && (
-                  <div className="p-3 bg-[#000000]">
+                  <div className="p-3 bg-white dark:bg-[#0F1523]">
                     <button
                       type="button"
                       disabled={loadingNextChunk}
                       onClick={() => void handleLoadNextYoutubeChunk()}
-                      className="w-full min-h-[40px] rounded-xl border border-[#27272A] text-[#60A5FA] text-[13px] font-semibold cursor-pointer hover:bg-[#111827] disabled:opacity-50"
+                      className="w-full min-h-[40px] rounded-xl border border-slate-900/15 dark:border-white/15 text-[#2563EB] dark:text-[#60A5FA] text-[13px] font-semibold cursor-pointer hover:bg-slate-900/[0.04] dark:hover:bg-white/5 disabled:opacity-50"
                     >
                       {loadingNextChunk
                         ? 'Đang nạp tiếp phụ đề...'
@@ -5411,16 +6345,16 @@ export function VideoTab({
             </div>
           </div>
 
-          {/* Expandable Dark Settings Drawer (when Setting tapped) */}
+          {/* Expandable Settings Drawer (when Tùy chỉnh tapped) */}
           {showSubSettings && (
-            <div className="px-4 py-3 bg-[#111114] border-t border-[#27272A] space-y-3">
+            <div className="px-4 py-3 bg-white dark:bg-[#0F1523] md:rounded-2xl border border-slate-900/10 dark:border-white/10 shadow-sm space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-[13px]">
                 <button
                   type="button"
                   onClick={() => setShowSubIpa((v) => !v)}
                   aria-pressed={showSubIpa}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold cursor-pointer ${
-                    showSubIpa ? 'bg-[#2563EB] text-white' : 'bg-[#27272A] text-white/80'
+                    showSubIpa ? 'bg-[#2563EB] text-white' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
                   }`}
                 >
                   {showSubIpa ? 'IPA trên chữ: Bật' : 'IPA trên chữ: Tắt'}
@@ -5435,7 +6369,7 @@ export function VideoTab({
                   }}
                   aria-pressed={autoPauseCue}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold cursor-pointer ${
-                    autoPauseCue ? 'bg-[#10B981] text-white' : 'bg-[#27272A] text-white/80'
+                    autoPauseCue ? 'bg-[#059669] text-white' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
                   }`}
                 >
                   Tự dừng hết câu
@@ -5446,7 +6380,7 @@ export function VideoTab({
                   onClick={() =>
                     setSubFontSize((s) => (s === 'sm' ? 'md' : s === 'md' ? 'lg' : 'sm'))
                   }
-                  className="min-h-[34px] px-3 rounded-lg bg-[#27272A] text-white/85 font-medium inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[34px] px-3 rounded-lg bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-white/90 font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Type className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Cỡ chữ: {subFontSize === 'sm' ? 'Nhỏ' : subFontSize === 'lg' ? 'Lớn' : 'Vừa'}</span>
@@ -5460,7 +6394,7 @@ export function VideoTab({
                   }}
                   aria-pressed={phraseMode}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold cursor-pointer ${
-                    phraseMode ? 'bg-[#FACC15] text-black' : 'bg-[#27272A] text-white/80'
+                    phraseMode ? 'bg-[#FACC15] text-[#0B1220]' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
                   }`}
                 >
                   Ghép cụm từ
@@ -5482,7 +6416,7 @@ export function VideoTab({
                     }
                   }}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold tabular-nums cursor-pointer ${
-                    loopEndSec !== null ? 'bg-[#FACC15] text-black' : 'bg-[#27272A] text-white/80'
+                    loopEndSec !== null ? 'bg-[#FACC15] text-[#0B1220]' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
                   }`}
                 >
                   {loopEndSec !== null
@@ -5511,7 +6445,7 @@ export function VideoTab({
                       URL.revokeObjectURL(url);
                       onNotifyInfo('Đã tải tệp phụ đề .SRT!');
                     }}
-                    className="min-h-[34px] px-3 rounded-lg bg-[#27272A] text-[#60A5FA] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="min-h-[34px] px-3 rounded-lg bg-[#2563EB]/10 dark:bg-white/10 text-[#2563EB] dark:text-[#93C5FD] font-semibold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Tải .SRT</span>
@@ -5526,7 +6460,7 @@ export function VideoTab({
                       stopSpeaking();
                       setUseYoutubeEmbed((v) => !v);
                     }}
-                    className="min-h-[34px] px-3 rounded-lg bg-[#27272A] text-[#FBBF24] font-medium cursor-pointer"
+                    className="min-h-[34px] px-3 rounded-lg bg-amber-500/15 dark:bg-white/10 text-amber-800 dark:text-[#FCD34D] font-medium cursor-pointer"
                   >
                     {useYoutubeEmbed ? 'Chế độ Audio' : 'Mở khung YouTube'}
                   </button>
@@ -5535,7 +6469,7 @@ export function VideoTab({
 
               <div className="relative">
                 <Search
-                  className="w-4 h-4 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-4 h-4 text-[#64748B] dark:text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -5543,37 +6477,24 @@ export function VideoTab({
                   value={transcriptQuery}
                   onChange={(e) => setTranscriptQuery(e.target.value)}
                   placeholder="Tìm nhanh câu thoại trong video..."
-                  className="w-full min-h-[36px] pl-9 pr-3 py-1 rounded-lg bg-[#1C1C1E] border border-[#27272A] text-[14px] text-white placeholder:text-white/45 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full min-h-[36px] pl-9 pr-3 py-1 rounded-lg bg-[#F8FAFC] dark:bg-[#0B0F19] border border-slate-900/15 dark:border-white/15 text-[14px] text-[#0B1220] dark:text-white placeholder:text-[#94A3B8] dark:placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#3B82F6]"
                 />
               </div>
             </div>
           )}
 
-          {/* Bottom 5-Icon Black Toolbar (Matching Screenshot 3: Game · Loop · Sub · Slow · Setting) */}
-          <div className="grid grid-cols-5 bg-[#000000] border-t border-[#1C1C1E] px-1 py-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                stopSpeaking();
-                setIsPlaying(false);
-                setStepMode('quiz');
-              }}
-              className="min-h-[50px] flex flex-col items-center justify-center gap-1 text-white/85 hover:text-white cursor-pointer"
-            >
-              <Gamepad2 className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[11px] font-medium">Game</span>
-            </button>
-
+          {/* Compact Mobile 4-Icon Toolbar (Game removed per user request: Loop / Sub / Speed / Settings) */}
+          <div className="md:hidden grid grid-cols-4 bg-white dark:bg-[#0F1523] border-t border-slate-900/10 dark:border-white/10 px-1 py-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setLoopCue((v) => !v)}
               aria-pressed={loopCue}
               className={`min-h-[50px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                loopCue ? 'text-[#3B82F6]' : 'text-white/85 hover:text-white'
+                loopCue ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0B1220] dark:hover:text-white'
               }`}
             >
               <Repeat className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[11px] font-medium">Loop</span>
+              <span className="text-[11.5px] font-medium">Lặp câu</span>
             </button>
 
             <button
@@ -5584,32 +6505,32 @@ export function VideoTab({
                 )
               }
               className={`min-h-[50px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                subMode !== 'off' ? 'text-white/90' : 'text-white/40'
+                subMode !== 'off' ? 'text-[#0B1220] dark:text-white' : 'text-[#94A3B8] dark:text-[#64748B]'
               }`}
             >
               <Subtitles className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[11px] font-medium">
+              <span className="text-[11.5px] font-medium">
                 {subMode === 'dual'
-                  ? 'Sub'
+                  ? 'Song ngữ'
                   : subMode === 'blur-vi'
                     ? 'Mờ Việt'
                     : subMode === 'en'
-                      ? 'Only EN'
-                      : 'Sub Off'}
+                      ? 'Chỉ Anh'
+                      : 'Tắt sub'}
               </span>
             </button>
 
             <button
               type="button"
-              onClick={() => setPlaybackRate((r) => (r === 1 ? 0.75 : 1))}
-              aria-pressed={playbackRate === 0.75}
+              onClick={cyclePlaybackRate}
+              aria-pressed={playbackRate !== 1}
               className={`min-h-[50px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                playbackRate !== 1 ? 'text-[#3B82F6]' : 'text-white/85 hover:text-white'
+                playbackRate !== 1 ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0B1220] dark:hover:text-white'
               }`}
             >
               <Gauge className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[11px] font-medium tabular-nums">
-                {playbackRate === 1 ? 'Slow' : `${playbackRate}x`}
+              <span className="text-[11.5px] font-medium tabular-nums">
+                {playbackRate === 1 ? 'Tốc độ' : `${playbackRate}x`}
               </span>
             </button>
 
@@ -5618,19 +6539,20 @@ export function VideoTab({
               onClick={() => setShowSubSettings((v) => !v)}
               aria-expanded={showSubSettings}
               className={`min-h-[50px] flex flex-col items-center justify-center gap-1 cursor-pointer ${
-                showSubSettings ? 'text-[#3B82F6]' : 'text-white/85 hover:text-white'
+                showSubSettings ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0B1220] dark:hover:text-white'
               }`}
             >
               <Settings className="w-5 h-5" aria-hidden="true" />
-              <span className="text-[11px] font-medium">Setting</span>
+              <span className="text-[11.5px] font-medium">Tùy chỉnh</span>
             </button>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* STEP 2: ACTIVE LISTENING FILL-IN-THE-BLANK QUIZ WITH REAL YOUTUBE CLIP */}
       {stepMode === 'quiz' && (
-        <div className="max-w-xl mx-auto w-full studio-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="max-w-xl mx-auto w-full studio-card rounded-3xl p-5 sm:p-6 space-y-4 shadow-sm">
           {quizFinished ? (
             <div className="text-center space-y-4 py-4">
               <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 dark:bg-[#34D399]/15 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
@@ -5648,14 +6570,14 @@ export function VideoTab({
                     setQuizScore(0);
                     setQuizFinished(false);
                   }}
-                  className="min-h-[44px] px-5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] dark:hover:border-[#60A5FA] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer transition-colors"
+                  className="duo-btn-surface min-h-[46px] px-5 py-2 rounded-2xl text-[15px] font-semibold cursor-pointer"
                 >
                   Làm lại
                 </button>
                 <button
                   type="button"
                   onClick={() => setStepMode('shadow')}
-                  className="min-h-[44px] px-5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+                  className="duo-btn-blue min-h-[46px] px-5 py-2 rounded-2xl text-[15px] font-bold cursor-pointer"
                 >
                   Sang bước 3: Nhại giọng
                 </button>
@@ -5701,16 +6623,16 @@ export function VideoTab({
                       const isSelected = quizSelectedOption === opt;
                       const isCorrect = opt === quizCloze.answer;
                       let style =
-                        'border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB] dark:hover:border-[#60A5FA]';
+                        'duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9]';
                       if (quizSelectedOption !== null) {
                         if (isCorrect) {
                           style =
-                            'border-[#059669] dark:border-[#34D399] bg-[#059669]/12 dark:bg-[#34D399]/15 text-[#059669] dark:text-[#34D399] font-semibold';
+                            'border-2 border-[#059669] dark:border-[#34D399] bg-[#059669]/12 dark:bg-[#34D399]/15 text-[#059669] dark:text-[#34D399] font-bold';
                         } else if (isSelected) {
                           style =
-                            'border-[#E11D48] dark:border-[#FB7185] bg-[#E11D48]/10 dark:bg-[#FB7185]/15 text-[#E11D48] dark:text-[#FB7185] font-semibold';
+                            'border-2 border-[#E11D48] dark:border-[#FB7185] bg-[#E11D48]/10 dark:bg-[#FB7185]/15 text-[#E11D48] dark:text-[#FB7185] font-bold';
                         } else {
-                          style = 'border-[var(--border-hairline)] opacity-55 text-[#64748B] dark:text-[#94A3B8]';
+                          style = 'border border-[var(--border-hairline)] opacity-55 text-[#64748B] dark:text-[#94A3B8]';
                         }
                       }
                       return (
@@ -5727,7 +6649,7 @@ export function VideoTab({
                               playWrongSfx();
                             }
                           }}
-                          className={`min-h-[48px] px-3 py-2 rounded-xl border text-[15px] cursor-pointer disabled:cursor-default transition-colors ${style}`}
+                          className={`min-h-[50px] px-3 py-2 rounded-2xl text-[15px] font-semibold cursor-pointer disabled:cursor-default transition-all ${style}`}
                         >
                           {opt}
                         </button>
@@ -5762,7 +6684,7 @@ export function VideoTab({
 
       {/* STEP 3: SHADOWING WITH REAL YOUTUBE CLIP + LIVE MIC METER + ELSA COACH */}
       {stepMode === 'shadow' && (
-        <div className="max-w-xl mx-auto w-full studio-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="max-w-xl mx-auto w-full studio-card rounded-3xl p-5 sm:p-6 space-y-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display-serif text-[20px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] [text-wrap:balance]">
@@ -5775,9 +6697,9 @@ export function VideoTab({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setPlaybackRate((r) => (r === 0.75 ? 1 : 0.75))}
+                onClick={cyclePlaybackRate}
                 className={`min-h-[34px] px-2.5 py-1 rounded-lg border text-[13px] font-semibold font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                  playbackRate === 0.75
+                  playbackRate !== 1
                     ? 'border-[#2563EB] dark:border-[#60A5FA] bg-[#2563EB]/10 dark:bg-[#60A5FA]/15 text-[#2563EB] dark:text-[#60A5FA]'
                     : 'border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9]'
                 }`}
@@ -6065,7 +6987,7 @@ export function VideoTab({
 
       {/* STEP 4: ROLEPLAY WITH REAL YOUTUBE CLIP */}
       {stepMode === 'roleplay' && (
-        <div className="max-w-xl mx-auto w-full studio-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="max-w-xl mx-auto w-full studio-card rounded-3xl p-5 sm:p-6 space-y-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-display-serif text-[20px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
               Đóng vai hội thoại (Roleplay)
@@ -6330,7 +7252,7 @@ export function VideoTab({
 
       {/* STEP 5: WRITE / DICTATION WITH REAL YOUTUBE CLIP */}
       {stepMode === 'write' && (
-        <div className="max-w-xl mx-auto w-full studio-card rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="max-w-xl mx-auto w-full studio-card rounded-3xl p-5 sm:p-6 space-y-4 shadow-sm">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display-serif text-[20px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
               Nghe và chép lại câu thoại
@@ -6367,10 +7289,10 @@ export function VideoTab({
             </button>
             <button
               type="button"
-              onClick={() => setPlaybackRate((r) => (r === 0.75 ? 1 : 0.75))}
+              onClick={cyclePlaybackRate}
               className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] dark:hover:border-[#60A5FA] text-[#0F172A] dark:text-[#F1F5F9] text-[14px] font-medium font-mono tabular-nums whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
-              Đổi tốc độ: {playbackRate === 0.75 ? '0.75x -> 1x' : '1x -> 0.75x'}
+              Tốc độ: {playbackRate}x
             </button>
           </div>
 
@@ -6455,7 +7377,7 @@ export function VideoTab({
         <div
           ref={wordPopoverRef}
           role="dialog"
-          aria-label="Từ điển eJOY"
+          aria-label="Từ điển Hualo"
           className="fixed inset-x-0 bottom-[calc(59px+env(safe-area-inset-bottom))] z-50 lg:inset-x-auto lg:right-6 lg:bottom-5 lg:w-[460px] rounded-t-3xl lg:rounded-2xl bg-white text-[#0F172A] shadow-2xl border border-slate-200 max-h-[45dvh] lg:max-h-[58dvh] flex flex-col overflow-hidden"
         >
           {/* Floating Close Circle Top-Right */}
@@ -6745,12 +7667,12 @@ export function VideoTab({
                   {definedAlreadySaved ? (
                     <>
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Added</span>
+                      <span>Đã lưu</span>
                     </>
                   ) : (
                     <>
                       <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Add to</span>
+                      <span>Lưu vào</span>
                     </>
                   )}
                 </button>

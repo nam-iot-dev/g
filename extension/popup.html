@@ -3,82 +3,298 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LinguaLens eJOY Extension</title>
+    <title>Hualolend</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <header class="head">
+    <header class="app-head">
       <div class="brand">
-        <span class="brand-badge">Aa</span>
-        <div>
-          <div class="brand-title">LinguaLens eJOY</div>
-          <div class="brand-sub">Từ điển · YouTube Dual-Sub · Đồng bộ</div>
+        <div class="brand-logo-wrap">
+          <img src="icons/icon48.png" alt="Hualolend" class="brand-logo" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">Hualolend</div>
+          <div class="brand-sub">Tra từ &amp; phụ đề song ngữ</div>
         </div>
       </div>
-      <span id="sync-badge" class="sync-badge">Chưa kết nối</span>
+      <button id="sync-badge" type="button" class="sync-pill" title="Quản lý đồng bộ tài khoản">
+        <span class="sync-dot"></span>
+        <span id="sync-badge-text">Chưa kết nối</span>
+      </button>
     </header>
 
-    <main class="main">
-      <form id="lookup-form" class="lookup-form">
-        <input
-          id="word-input"
-          type="text"
-          placeholder="Nhập từ tiếng Anh để tra..."
-          autocomplete="off"
-        />
-        <button type="submit" class="btn-primary">Tra từ</button>
-      </form>
+    <nav class="tab-bar" role="tablist" aria-label="Điều hướng Hualolend">
+      <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="lookup">
+        <svg viewBox="0 0 24 24" class="tab-icon" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>
+        <span>Tra từ</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="settings">
+        <svg viewBox="0 0 24 24" class="tab-icon" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"></path></svg>
+        <span>Cài đặt</span>
+      </button>
+      <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="sync">
+        <svg viewBox="0 0 24 24" class="tab-icon" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path><path d="M16 16h5v5"></path></svg>
+        <span>Đồng bộ</span>
+      </button>
+    </nav>
 
-      <section id="result-box" class="result-box hidden">
-        <div class="result-top">
-          <div>
-            <div id="res-word" class="res-word"></div>
-            <div class="res-meta">
-              <span id="res-ipa" class="res-ipa"></span>
-              <span id="res-pos" class="res-pos"></span>
-            </div>
-          </div>
-          <div class="voice-group">
-            <button id="btn-us" type="button" class="btn-voice">US</button>
-            <button id="btn-uk" type="button" class="btn-voice">UK</button>
-          </div>
-        </div>
-        <div id="res-meaning" class="res-meaning"></div>
-        <div id="res-example-box" class="res-example">
-          <div id="res-ex-en" class="res-ex-en"></div>
-          <div id="res-ex-vi" class="res-ex-vi"></div>
-        </div>
-        <button id="btn-save" type="button" class="btn-save">Lưu vào Sổ từ LinguaLens</button>
-      </section>
-
-      <div id="status-msg" class="status-msg"></div>
-
-      <section id="history-panel" class="history-panel hidden">
-        <div class="history-head">
-          <span class="sync-label">Từ vừa tra gần đây</span>
-          <button id="btn-clear-history" type="button" class="btn-text">Xóa</button>
-        </div>
-        <div id="history-list" class="history-list"></div>
-      </section>
-
-      <section class="sync-panel">
-        <label for="token-input" class="sync-label">Mã đồng bộ LinguaLens (dán từ web)</label>
-        <div class="sync-row">
+    <main class="content">
+      <!-- TAB 1: TRA TỪ -->
+      <section id="panel-lookup" class="tab-panel active" role="tabpanel">
+        <form id="lookup-form" class="search-box">
+          <svg viewBox="0 0 24 24" class="search-icon" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><line x1="20" y1="20" x2="16.2" y2="16.2"></line></svg>
           <input
-            id="token-input"
-            type="password"
-            placeholder="Dán Sync Key..."
+            id="word-input"
+            type="text"
+            placeholder="Nhập từ hoặc cụm từ tiếng Anh..."
             autocomplete="off"
           />
-          <button id="btn-save-token" type="button" class="btn-secondary">Kết nối</button>
+          <button type="submit" class="search-submit">Tra</button>
+        </form>
+
+        <div class="page-actions" aria-label="Tác vụ nhanh trên trang đang mở">
+          <button id="btn-inline-translate" type="button" class="action-card">
+            <svg viewBox="0 0 24 24" class="action-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6"></path><path d="m4 14 6-6 2-3"></path><path d="M2 5h12"></path><path d="M7 2h1"></path><path d="m22 22-5-10-5 10"></path><path d="M14 18h6"></path></svg>
+            <span>Dịch song ngữ</span>
+          </button>
+          <button id="btn-summarize-page" type="button" class="action-card primary">
+            <svg viewBox="0 0 24 24" class="action-icon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"></path></svg>
+            <span>Tóm tắt AI</span>
+          </button>
+        </div>
+
+        <div id="status-msg" class="status-msg hidden"></div>
+
+        <article id="result-box" class="dict-card hidden">
+          <div class="dict-head">
+            <div class="dict-title-wrap">
+              <div class="dict-word-row">
+                <h2 id="res-word" class="res-word"></h2>
+                <span id="res-pos" class="res-pos hidden"></span>
+              </div>
+              <div id="res-ipa" class="res-ipa"></div>
+            </div>
+            <div class="voice-group">
+              <button id="btn-us" type="button" class="voice-btn" title="Phát âm Mỹ (US)">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                <span>US</span>
+              </button>
+              <button id="btn-uk" type="button" class="voice-btn" title="Phát âm Anh (UK)">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                <span>UK</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="res-meaning" class="res-meaning"></div>
+
+          <div id="res-example-box" class="res-example hidden">
+            <div id="res-ex-en" class="res-ex-en"></div>
+            <div id="res-ex-vi" class="res-ex-vi"></div>
+          </div>
+
+          <div class="save-bar">
+            <select id="quick-wordbook" class="save-select" aria-label="Chọn sổ từ để lưu">
+              <option value="wb-video">Video eJOY &amp; YouTube</option>
+              <option value="wb-camera">Camera Dex Thực địa</option>
+              <option value="wb-reading">Đọc hiểu &amp; Báo chí</option>
+            </select>
+            <button id="btn-save" type="button" class="save-btn">Lưu từ</button>
+          </div>
+        </article>
+
+        <section id="history-panel" class="history-panel hidden">
+          <div class="panel-head-row">
+            <span class="mini-label">Tra gần đây</span>
+            <button id="btn-clear-history" type="button" class="text-btn">Xóa</button>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+
+        <section id="empty-tip" class="empty-tip">
+          <div class="tip-title">Mẹo dùng nhanh như eJOY</div>
+          <div class="tip-desc">Bôi đen bất kỳ từ tiếng Anh nào trên web để hiện nút cú Lumi tra nghĩa, hoặc mở video YouTube để bật phụ đề song ngữ tức thì.</div>
+        </section>
+
+        <div class="footer-launcher">
+          <button id="open-read-page" type="button" class="read-page-btn">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            <span>Đọc bài này song ngữ trên Hualolend</span>
+          </button>
+          <div class="quick-grid">
+            <button id="open-video" type="button" class="quick-tile">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>Video</span>
+            </button>
+            <button id="open-deck" type="button" class="quick-tile">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+              <span>Sổ từ</span>
+            </button>
+            <button id="open-review" type="button" class="quick-tile">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M12 12h.01"></path></svg>
+              <span>Ôn tập</span>
+            </button>
+            <button id="open-capture" type="button" class="quick-tile">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+              <span>Camera</span>
+            </button>
+          </div>
         </div>
       </section>
 
-      <footer class="quick-links">
-        <button id="open-read-page" type="button" class="btn-link accent">Đọc trang này song ngữ</button>
-        <button id="open-video" type="button" class="btn-link">Video Theater</button>
-        <button id="open-deck" type="button" class="btn-link">Sổ từ vựng</button>
-      </footer>
+      <!-- TAB 2: CÀI ĐẶT -->
+      <section id="panel-settings" class="tab-panel" role="tabpanel">
+        <div class="card-group master-toggle">
+          <div class="switch-row">
+            <div>
+              <div class="row-title">Bật tiện ích Hualolend</div>
+              <div class="row-sub">Hiện nút tra từ &amp; phụ đề trên mọi trang</div>
+            </div>
+            <label class="toggle">
+              <input id="opt-enabled" type="checkbox" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="group-label">Tra từ trên web</div>
+        <div class="card-group">
+          <label class="field-row">
+            <span>Cách tra từ</span>
+            <select id="opt-trigger">
+              <option value="icon">Bôi đen hiện Lumi</option>
+              <option value="instant">Nhấp đúp tra ngay</option>
+            </select>
+          </label>
+          <div class="divider"></div>
+          <label class="field-row">
+            <span>Sổ từ mặc định</span>
+            <select id="opt-wordbook">
+              <option value="wb-video">Video eJOY &amp; YouTube</option>
+              <option value="wb-camera">Camera Dex Thực địa</option>
+              <option value="wb-reading">Đọc hiểu &amp; Báo chí</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="group-label">Phụ đề song ngữ video</div>
+        <div class="card-group">
+          <div class="switch-row">
+            <div>
+              <div class="row-title">Tự bật trên YouTube</div>
+              <div class="row-sub">Nạp phụ đề song ngữ khi mở video</div>
+            </div>
+            <label class="toggle">
+              <input id="opt-yt-auto" type="checkbox" checked />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="switch-row">
+            <div>
+              <div class="row-title">Tự dừng cuối câu</div>
+              <div class="row-sub">Hỗ trợ luyện nói Shadowing (phím R)</div>
+            </div>
+            <label class="toggle">
+              <input id="opt-autopause" type="checkbox" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="switch-row">
+            <div>
+              <div class="row-title">Tạm dừng khi rê chuột</div>
+              <div class="row-sub">Dừng video khi đưa chuột lên phụ đề</div>
+            </div>
+            <label class="toggle">
+              <input id="opt-hoverpause" type="checkbox" />
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="two-col">
+            <label class="field-col">
+              <span>Chế độ phụ đề</span>
+              <select id="opt-sub-mode">
+                <option value="dual">Song ngữ EN + VI</option>
+                <option value="blur-vi">Mờ tiếng Việt</option>
+                <option value="en">Chỉ tiếng Anh</option>
+              </select>
+            </label>
+            <label class="field-col">
+              <span>Giao diện phụ đề</span>
+              <select id="opt-sub-theme">
+                <option value="dark">Tối dịu</option>
+                <option value="glass">Trong suốt</option>
+                <option value="contrast">Tương phản</option>
+              </select>
+            </label>
+          </div>
+          <div class="divider"></div>
+          <div class="field-row">
+            <span>Cỡ chữ phụ đề</span>
+            <div class="stepper">
+              <button id="btn-font-dec" type="button" class="step-btn" aria-label="Giảm cỡ chữ">−</button>
+              <span id="opt-font-val" class="step-val">19px</span>
+              <button id="btn-font-inc" type="button" class="step-btn" aria-label="Tăng cỡ chữ">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="settings-toast" class="inline-toast hidden">Đã lưu cài đặt</div>
+      </section>
+
+      <!-- TAB 3: ĐỒNG BỘ -->
+      <section id="panel-sync" class="tab-panel" role="tabpanel">
+        <div id="sync-hero-card" class="sync-hero">
+          <img src="icons/icon48.png" alt="Lumi" class="sync-hero-icon" />
+          <div>
+            <div id="sync-hero-title" class="sync-hero-title">Chưa kết nối Hualolend</div>
+            <div id="sync-hero-sub" class="sync-hero-sub">Kết nối để lưu từ mới thẳng vào Sổ từ &amp; ôn tập FSRS.</div>
+          </div>
+        </div>
+
+        <div class="card-group">
+          <label for="token-input" class="field-label">Mã đồng bộ (Sync Key)</label>
+          <div class="input-with-btn">
+            <input
+              id="token-input"
+              type="password"
+              placeholder="Dán mã từ Hualolend..."
+              autocomplete="off"
+            />
+            <button id="btn-toggle-token" type="button" class="icon-btn" title="Hiện / Ẩn mã" aria-label="Hiện hoặc ẩn mã đồng bộ">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+          <div class="sync-btn-row">
+            <button id="btn-save-token" type="button" class="primary-full-btn">Kết nối ngay</button>
+            <button id="btn-open-studio" type="button" class="ghost-btn">Lấy mã</button>
+          </div>
+          <div id="sync-status" class="status-msg hidden"></div>
+        </div>
+
+        <div class="card-group guide-card">
+          <div class="guide-title">Cách lấy mã trong 10 giây</div>
+          <ol class="guide-steps">
+            <li>Bấm <strong>Lấy mã</strong> để mở trang Hualolend Extension.</li>
+            <li>Sao chép <strong>Sync Key</strong> rồi dán vào ô phía trên.</li>
+          </ol>
+        </div>
+
+        <details class="adv-details">
+          <summary>Cài đặt máy chủ nâng cao</summary>
+          <div class="adv-body">
+            <input
+              id="server-url-input"
+              type="text"
+              placeholder="https://..."
+              autocomplete="off"
+            />
+            <button id="btn-save-url" type="button" class="ghost-btn small">Lưu</button>
+          </div>
+        </details>
+      </section>
     </main>
 
     <script src="popup.js"></script>

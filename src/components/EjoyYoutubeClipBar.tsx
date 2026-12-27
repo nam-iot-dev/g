@@ -152,7 +152,7 @@ export function EjoyYoutubeClipBar({
       <button
         type="button"
         onClick={() => speakEnglishWord(englishSentence, playbackRate, { onError: onNoVoice })}
-        className="min-h-[46px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+        className="duo-btn-blue min-h-[48px] w-full px-5 py-2.5 rounded-2xl text-[15px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
       >
         <Volume2 className="w-5 h-5" aria-hidden="true" />
         <span>Nghe câu thoại ({playbackRate}x)</span>
@@ -181,17 +181,17 @@ export function EjoyYoutubeClipBar({
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border-hairline)] bg-[#090D16] overflow-hidden">
+    <div className="rounded-2xl border border-[#1E293B] bg-[#060911] overflow-hidden shadow-sm">
       {!ytFailed && (
-        <div className="w-full aspect-video max-h-[210px] bg-black">
+        <div className="w-full aspect-video max-h-[216px] bg-black">
           <div ref={mountRef} className="w-full h-full" />
         </div>
       )}
-      <div className="p-2.5 bg-[#111827] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+      <div className="p-2.5 bg-[#0F172A] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
         <button
           type="button"
           onClick={handleToggleClip}
-          className="min-h-[42px] sm:flex-1 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] sm:text-[15px] font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-colors"
+          className="duo-btn-blue min-h-[44px] sm:flex-1 px-4 py-2 rounded-xl text-[14px] sm:text-[15px] font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
         >
           {clipPlaying ? (
             <>
@@ -216,7 +216,7 @@ export function EjoyYoutubeClipBar({
           type="button"
           onClick={() => speakEnglishWord(englishSentence, playbackRate, { onError: onNoVoice })}
           aria-label="Nghe giọng đọc chuẩn chậm"
-          className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#1E293B] hover:bg-[#232F43] text-[#F1F5F9] text-[14px] font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+          className="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-[#F1F5F9] text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
         >
           <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>Giọng mẫu</span>

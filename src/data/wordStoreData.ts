@@ -444,7 +444,7 @@ export const WORD_STORE_PACKS: WordStorePack[] = [
   {
     id: 'pack-everyday-objects',
     titleVi: 'Đồ vật & Không gian Quanh nhà',
-    subtitleVi: 'Mở rộng vốn từ đồ vật quen thuộc kết hợp chụp ảnh LinguaLens ngoài đời thật.',
+    subtitleVi: 'Mở rộng vốn từ đồ vật quen thuộc kết hợp chụp ảnh Hualolend ngoài đời thật.',
     categoryVi: 'Đời sống',
     level: 'A1',
     targetWordbookId: 'wb-camera',

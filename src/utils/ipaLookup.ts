@@ -61,6 +61,9 @@ const CORE_IPA_MAP: Record<string, CoreIpaEntry> = {
   usually: { phonetic: '/ˈjuː.ʒu.ə.li/', partOfSpeech: 'trạng từ', meaningVi: 'thường xuyên' },
   right: { phonetic: '/raɪt/', partOfSpeech: 'tính từ', meaningVi: 'đúng, bên phải, ngay' },
   away: { phonetic: '/əˈweɪ/', partOfSpeech: 'trạng từ', meaningVi: 'xa, ngay lập tức' },
+  hi: { phonetic: '/haɪ/', partOfSpeech: 'thán từ', meaningVi: 'xin chào' },
+  hey: { phonetic: '/heɪ/', partOfSpeech: 'thán từ', meaningVi: 'này, chào bạn' },
+  hello: { phonetic: '/həˈloʊ/', partOfSpeech: 'thán từ', meaningVi: 'xin chào' },
 
   // Contractions & spoken connected speech
   "i'm": { phonetic: '/aɪm/', partOfSpeech: 'rút gọn', meaningVi: 'tôi là, tôi đang' },

@@ -155,7 +155,7 @@ export const LEARNING_PATH_UNITS: LearningPathUnit[] = [
             afterEn: 'a seat by the window.',
             answerEn: 'grab',
             hints: ['grab', 'drink', 'wrap'],
-            explanationVi: 'Cụm tự nhiên chuẩn eJOY: "grab a seat" = tìm chỗ ngồi.',
+            explanationVi: 'Cụm tự nhiên hay gặp: "grab a seat" = tìm chỗ ngồi.',
           },
           {
             id: 'u1l2-6',

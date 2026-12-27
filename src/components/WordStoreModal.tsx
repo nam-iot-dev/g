@@ -51,7 +51,7 @@ export function WordStoreModal({
                 id="wordstore-title"
                 className="font-display-serif text-[20px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
               >
-                Kho bộ từ vựng eJOY
+                Kho bộ từ vựng Hualolend
               </h2>
               <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
                 Thêm nhanh bộ từ chọn lọc kèm phiên âm, cụm từ đi kèm và ví dụ vào Sổ từ.

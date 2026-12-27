@@ -1,4 +1,12 @@
-export type EnglishAccent = 'US' | 'UK';
+import {
+  BACKEND_TTS_COOLDOWN_MS,
+  isAutoplayBlockedError,
+  isIgnoredSpeechError,
+  sanitizeSpeechText,
+  type SpeechAccent,
+} from './speechLogic';
+
+export type EnglishAccent = SpeechAccent;
 
 export interface SpeakCallbacks {
   onStart?: () => void;
@@ -9,6 +17,7 @@ export interface SpeakCallbacks {
 const aiAudioCache = new Map<string, string>();
 let activeHtmlAudio: HTMLAudioElement | null = null;
 let backendTtsCooldownUntil = 0;
+let activeSpeechId = 0;
 
 export function pickEnglishVoice(
   voices: SpeechSynthesisVoice[],
@@ -35,12 +44,25 @@ export function pickEnglishVoice(
 }
 
 export function stopSpeaking(): void {
+  // Bump generation FIRST so any synchronous onerror('canceled') or pending /api/tts fetch is ignored
+  activeSpeechId += 1;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore cancel errors on restricted browsers
+    }
   }
   if (activeHtmlAudio) {
-    activeHtmlAudio.pause();
-    activeHtmlAudio.currentTime = 0;
+    try {
+      activeHtmlAudio.onplay = null;
+      activeHtmlAudio.onended = null;
+      activeHtmlAudio.onerror = null;
+      activeHtmlAudio.pause();
+      activeHtmlAudio.currentTime = 0;
+    } catch {
+      // Ignore audio element stop errors
+    }
     activeHtmlAudio = null;
   }
 }
@@ -49,16 +71,20 @@ async function playViaBackendTts(
   text: string,
   rate: number,
   callbacks: SpeakCallbacks,
-): Promise<boolean> {
-  const clean = text.trim().slice(0, 260);
-  if (!clean) return false;
+  speechId: number,
+): Promise<'played' | 'aborted' | 'autoplay-blocked' | 'failed'> {
+  const clean = sanitizeSpeechText(text, 260);
+  if (!clean) return 'failed';
+  if (speechId !== activeSpeechId) return 'aborted';
+
   const cacheKey = `${clean.toLowerCase()}::${rate < 0.85 ? 'slow' : 'normal'}`;
+  let audioErrorFired = false;
 
   try {
     let audioSrc = aiAudioCache.get(cacheKey);
     if (!audioSrc) {
       if (Date.now() < backendTtsCooldownUntil) {
-        return false;
+        return 'failed';
       }
       const res = await fetch('/api/tts', {
         method: 'POST',
@@ -68,14 +94,16 @@ async function playViaBackendTts(
           slow: rate < 0.85,
         }),
       });
+      if (speechId !== activeSpeechId) return 'aborted';
       if (!res.ok) {
-        backendTtsCooldownUntil = Date.now() + 5 * 60_000;
-        return false;
+        backendTtsCooldownUntil = Date.now() + BACKEND_TTS_COOLDOWN_MS;
+        return 'failed';
       }
       const data = (await res.json()) as { audioBase64?: string | null; mimeType?: string };
+      if (speechId !== activeSpeechId) return 'aborted';
       if (!data.audioBase64) {
-        backendTtsCooldownUntil = Date.now() + 5 * 60_000;
-        return false;
+        backendTtsCooldownUntil = Date.now() + BACKEND_TTS_COOLDOWN_MS;
+        return 'failed';
       }
       audioSrc = `data:${data.mimeType || 'audio/wav'};base64,${data.audioBase64}`;
       if (aiAudioCache.size > 120) {
@@ -84,24 +112,48 @@ async function playViaBackendTts(
       aiAudioCache.set(cacheKey, audioSrc);
     }
 
-    stopSpeaking();
+    if (speechId !== activeSpeechId) return 'aborted';
+
+    // Stop any lingering browser audio without invalidating our own speechId
+    if (activeHtmlAudio) {
+      try {
+        activeHtmlAudio.onplay = null;
+        activeHtmlAudio.onended = null;
+        activeHtmlAudio.onerror = null;
+        activeHtmlAudio.pause();
+        activeHtmlAudio.currentTime = 0;
+      } catch {
+        // Ignore cleanup errors
+      }
+      activeHtmlAudio = null;
+    }
+
     const audio = new Audio(audioSrc);
     audio.playbackRate = Math.max(0.65, Math.min(1.3, rate));
     activeHtmlAudio = audio;
-    audio.onplay = () => callbacks.onStart?.();
+    audio.onplay = () => {
+      if (speechId === activeSpeechId) callbacks.onStart?.();
+    };
     audio.onended = () => {
       if (activeHtmlAudio === audio) activeHtmlAudio = null;
-      callbacks.onEnd?.();
+      if (speechId === activeSpeechId) callbacks.onEnd?.();
     };
     audio.onerror = () => {
       if (activeHtmlAudio === audio) activeHtmlAudio = null;
+      if (speechId !== activeSpeechId || audioErrorFired) return;
+      audioErrorFired = true;
       callbacks.onEnd?.();
       callbacks.onError?.('NO_TTS_VOICE');
     };
     await audio.play();
-    return true;
-  } catch {
-    return false;
+    return speechId === activeSpeechId ? 'played' : 'aborted';
+  } catch (err) {
+    if (speechId !== activeSpeechId || audioErrorFired) return 'aborted';
+    if (isAutoplayBlockedError(err)) {
+      callbacks.onEnd?.();
+      return 'autoplay-blocked';
+    }
+    return 'failed';
   }
 }
 
@@ -111,8 +163,11 @@ export function speakEnglishWord(
   callbacks: SpeakCallbacks = {},
   accent: EnglishAccent = 'US',
 ): boolean {
-  const clean = text.trim();
+  const clean = sanitizeSpeechText(text, 260);
   if (!clean) return false;
+
+  stopSpeaking();
+  const speechId = activeSpeechId;
 
   const canUseSynth =
     typeof window !== 'undefined' &&
@@ -120,8 +175,11 @@ export function speakEnglishWord(
     typeof SpeechSynthesisUtterance !== 'undefined';
 
   if (!canUseSynth) {
-    void playViaBackendTts(clean, rate, callbacks).then((ok) => {
-      if (!ok) callbacks.onError?.('NO_TTS_VOICE');
+    void playViaBackendTts(clean, rate, callbacks, speechId).then((status) => {
+      if (status === 'failed' && speechId === activeSpeechId) {
+        callbacks.onEnd?.();
+        callbacks.onError?.('NO_TTS_VOICE');
+      }
     });
     return true;
   }
@@ -132,37 +190,51 @@ export function speakEnglishWord(
 
   // If browser has populated voices with zero English voices (or headless Linux), use Gemini TTS API!
   if (voices.length > 0 && !voice) {
-    void playViaBackendTts(clean, rate, callbacks).then((ok) => {
-      if (!ok) callbacks.onError?.('NO_TTS_VOICE');
+    void playViaBackendTts(clean, rate, callbacks, speechId).then((status) => {
+      if (status === 'failed' && speechId === activeSpeechId) {
+        callbacks.onEnd?.();
+        callbacks.onError?.('NO_TTS_VOICE');
+      }
     });
     return true;
   }
-
-  stopSpeaking();
 
   const utterance = new SpeechSynthesisUtterance(clean);
   utterance.lang = voice?.lang || (accent === 'UK' ? 'en-GB' : 'en-US');
   if (voice) {
     utterance.voice = voice;
   }
-  utterance.rate = rate;
+  utterance.rate = Math.max(0.55, Math.min(1.4, rate));
 
   utterance.onstart = () => {
-    callbacks.onStart?.();
+    if (speechId === activeSpeechId) callbacks.onStart?.();
   };
   utterance.onend = () => {
-    callbacks.onEnd?.();
+    if (speechId === activeSpeechId) callbacks.onEnd?.();
   };
-  utterance.onerror = () => {
-    void playViaBackendTts(clean, rate, callbacks).then((ok) => {
-      if (!ok) {
+  utterance.onerror = (event) => {
+    // Expected cancellations (switching words / stopping) must never overlap audio or toast errors
+    if (speechId !== activeSpeechId || isIgnoredSpeechError(event?.error)) {
+      return;
+    }
+    void playViaBackendTts(clean, rate, callbacks, speechId).then((status) => {
+      if (status === 'failed' && speechId === activeSpeechId) {
         callbacks.onEnd?.();
         callbacks.onError?.('NO_TTS_VOICE');
       }
     });
   };
 
-  synth.speak(utterance);
+  try {
+    synth.speak(utterance);
+  } catch {
+    void playViaBackendTts(clean, rate, callbacks, speechId).then((status) => {
+      if (status === 'failed' && speechId === activeSpeechId) {
+        callbacks.onEnd?.();
+        callbacks.onError?.('NO_TTS_VOICE');
+      }
+    });
+  }
   return true;
 }
 
@@ -171,11 +243,13 @@ export async function speakEnglishWithAiVoice(
   rate: number,
   callbacks: SpeakCallbacks = {},
 ): Promise<boolean> {
-  const ok = await playViaBackendTts(text, rate, callbacks);
-  if (!ok) {
-    return speakEnglishWord(text, rate, callbacks);
+  stopSpeaking();
+  const speechId = activeSpeechId;
+  const status = await playViaBackendTts(text, rate, callbacks, speechId);
+  if (status === 'aborted' || status === 'played' || status === 'autoplay-blocked') {
+    return status !== 'aborted';
   }
-  return true;
+  return speakEnglishWord(text, rate, callbacks);
 }
 
 /**
@@ -189,16 +263,21 @@ export function speakWithSyncedSubtitles(
   callbacks: SpeakCallbacks = {},
   accent: EnglishAccent = 'US',
 ): () => void {
-  const clean = text.trim();
+  const clean = sanitizeSpeechText(text, 280);
   const words = clean.split(/\s+/).filter(Boolean);
   if (!clean || words.length === 0) {
     callbacks.onEnd?.();
     return () => undefined;
   }
 
+  stopSpeaking();
+  const speechId = activeSpeechId;
+
   let stopped = false;
   let fallbackTimer: number | null = null;
   let boundarySeen = false;
+
+  const isAlive = () => !stopped && speechId === activeSpeechId;
 
   const wordStarts: number[] = [];
   let searchOffset = 0;
@@ -218,17 +297,20 @@ export function speakWithSyncedSubtitles(
   const cleanup = () => {
     stopped = true;
     clearTimer();
-    stopSpeaking();
+    if (speechId === activeSpeechId) {
+      stopSpeaking();
+    }
   };
 
   const startFallbackTicker = () => {
     clearTimer();
     let idx = 0;
+    if (!isAlive()) return;
     onWordIndex(0);
     const msPerWord = Math.max(220, Math.round(350 / Math.max(0.55, rate)));
     if (typeof window !== 'undefined') {
       fallbackTimer = window.setInterval(() => {
-        if (stopped || boundarySeen) {
+        if (!isAlive() || boundarySeen) {
           clearTimer();
           return;
         }
@@ -242,26 +324,52 @@ export function speakWithSyncedSubtitles(
     }
   };
 
+  const playBackendSynced = () => {
+    startFallbackTicker();
+    void playViaBackendTts(
+      clean,
+      rate,
+      {
+        onStart: () => {
+          if (isAlive()) callbacks.onStart?.();
+        },
+        onEnd: () => {
+          clearTimer();
+          if (isAlive()) {
+            onWordIndex(-1);
+            callbacks.onEnd?.();
+          }
+        },
+        onError: (code) => {
+          clearTimer();
+          if (isAlive()) {
+            onWordIndex(-1);
+            callbacks.onError?.(code);
+          }
+        },
+      },
+      speechId,
+    ).then((status) => {
+      if (status === 'failed' && isAlive()) {
+        clearTimer();
+        onWordIndex(-1);
+        callbacks.onEnd?.();
+        callbacks.onError?.('NO_TTS_VOICE');
+      }
+      if (status === 'autoplay-blocked' && isAlive()) {
+        clearTimer();
+        onWordIndex(-1);
+      }
+    });
+  };
+
   const canUseSynth =
     typeof window !== 'undefined' &&
     'speechSynthesis' in window &&
     typeof SpeechSynthesisUtterance !== 'undefined';
 
   if (!canUseSynth) {
-    startFallbackTicker();
-    void playViaBackendTts(clean, rate, {
-      onStart: callbacks.onStart,
-      onEnd: () => {
-        clearTimer();
-        onWordIndex(-1);
-        callbacks.onEnd?.();
-      },
-      onError: (code) => {
-        clearTimer();
-        onWordIndex(-1);
-        callbacks.onError?.(code);
-      },
-    });
+    playBackendSynced();
     return cleanup;
   }
 
@@ -270,37 +378,23 @@ export function speakWithSyncedSubtitles(
   const voice = pickEnglishVoice(voices, accent);
 
   if (voices.length > 0 && !voice) {
-    startFallbackTicker();
-    void playViaBackendTts(clean, rate, {
-      onStart: callbacks.onStart,
-      onEnd: () => {
-        clearTimer();
-        onWordIndex(-1);
-        callbacks.onEnd?.();
-      },
-      onError: (code) => {
-        clearTimer();
-        onWordIndex(-1);
-        callbacks.onError?.(code);
-      },
-    });
+    playBackendSynced();
     return cleanup;
   }
 
-  stopSpeaking();
   const utterance = new SpeechSynthesisUtterance(clean);
   utterance.lang = voice?.lang || (accent === 'UK' ? 'en-GB' : 'en-US');
   if (voice) utterance.voice = voice;
-  utterance.rate = rate;
+  utterance.rate = Math.max(0.55, Math.min(1.4, rate));
 
   utterance.onstart = () => {
-    if (stopped) return;
+    if (!isAlive()) return;
     callbacks.onStart?.();
     startFallbackTicker();
   };
 
   utterance.onboundary = (event) => {
-    if (stopped || event.name !== 'word') return;
+    if (!isAlive() || event.name !== 'word') return;
     boundarySeen = true;
     clearTimer();
     const charIdx = event.charIndex ?? 0;
@@ -313,25 +407,24 @@ export function speakWithSyncedSubtitles(
 
   utterance.onend = () => {
     clearTimer();
-    onWordIndex(-1);
-    if (!stopped) callbacks.onEnd?.();
+    if (isAlive()) {
+      onWordIndex(-1);
+      callbacks.onEnd?.();
+    }
   };
 
-  utterance.onerror = () => {
+  utterance.onerror = (event) => {
     clearTimer();
-    void playViaBackendTts(clean, rate, {
-      onStart: callbacks.onStart,
-      onEnd: () => {
-        onWordIndex(-1);
-        if (!stopped) callbacks.onEnd?.();
-      },
-      onError: (code) => {
-        onWordIndex(-1);
-        if (!stopped) callbacks.onError?.(code);
-      },
-    });
+    if (!isAlive() || isIgnoredSpeechError(event?.error)) {
+      return;
+    }
+    playBackendSynced();
   };
 
-  synth.speak(utterance);
+  try {
+    synth.speak(utterance);
+  } catch {
+    playBackendSynced();
+  }
   return cleanup;
 }

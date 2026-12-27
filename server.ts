@@ -26,9 +26,12 @@ import {
   buildTedSlugCandidates,
   buildVideoChunkWindow,
   cleanSongSearchQuery,
+  detectSubtitleDirection,
+  isLikelyVietnameseCueSet,
   isNonStudioMusicTitle,
   type LrclibTrackCandidate,
   mergeSubtitleChunks,
+  normalizeBilingualCues,
   normalizeTranscribedCues,
   normalizeYouTubeTrackCues,
   parseTedTranscriptHtml,
@@ -147,15 +150,28 @@ const youtubeImportCache = new Map<
   string,
   { ts: number; payload: Record<string, unknown> }
 >();
+const inFlightYoutubeImports = new Map<string, Promise<Record<string, unknown>>>();
+const subtitleLineTranslationCache = new Map<string, string>();
 const YT_SEARCH_CACHE_TTL_MS = 10 * 60 * 1000;
-const YT_IMPORT_CACHE_TTL_MS = 30 * 60 * 1000;
+const YT_IMPORT_CACHE_TTL_MS = 60 * 60 * 1000;
+let youtubeBotBlockedUntilMs = 0;
 
 function setBoundedYoutubeImportCache(youtubeId: string, payload: Record<string, unknown>) {
-  if (youtubeImportCache.size >= 80 && !youtubeImportCache.has(youtubeId)) {
+  if (youtubeImportCache.size >= 200 && !youtubeImportCache.has(youtubeId)) {
     const oldestKey = youtubeImportCache.keys().next().value;
     if (oldestKey) youtubeImportCache.delete(oldestKey);
   }
   youtubeImportCache.set(youtubeId, { ts: Date.now(), payload });
+}
+
+function setBoundedSubtitleTranslation(enLine: string, viLine: string) {
+  const key = enLine.trim().toLowerCase();
+  if (!key || !viLine.trim()) return;
+  if (subtitleLineTranslationCache.size >= 2500 && !subtitleLineTranslationCache.has(key)) {
+    const oldest = subtitleLineTranslationCache.keys().next().value;
+    if (oldest) subtitleLineTranslationCache.delete(oldest);
+  }
+  subtitleLineTranslationCache.set(key, viLine.trim());
 }
 
 function getGeminiClient(): GoogleGenAI | null {
@@ -229,8 +245,13 @@ async function generateWithResilience(
         if (!isRetryableGeminiError(err)) {
           throw err;
         }
+        const msg = err instanceof Error ? err.message : String(err ?? '');
+        // Fail over immediately on 503/high-demand spikes instead of stalling twice on the overloaded model
+        if (i < models.length - 1 && /503|UNAVAILABLE|high demand|overloaded/i.test(msg)) {
+          break;
+        }
         if (attempt === 0) {
-          await new Promise((r) => setTimeout(r, 450));
+          await new Promise((r) => setTimeout(r, 300));
         }
       }
     }
@@ -346,12 +367,20 @@ async function fetchTrackCues(
   baseUrl: string,
 ): Promise<{ startSec: number; endSec: number; en: string }[]> {
   const normalizedUrl = baseUrl.replace(/\\u0026/g, '&');
+  const fetchHeaders = {
+    'User-Agent':
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-US,en;q=0.9',
+  };
 
   try {
     const jsonUrl = normalizedUrl.includes('fmt=')
       ? normalizedUrl.replace(/fmt=[^&]+/, 'fmt=json3')
       : `${normalizedUrl}&fmt=json3`;
-    const capRes = await fetch(jsonUrl, { signal: AbortSignal.timeout(3200) });
+    const capRes = await fetch(jsonUrl, {
+      signal: AbortSignal.timeout(2400),
+      headers: fetchHeaders,
+    });
     if (capRes.ok) {
       const textBody = await capRes.text();
       if (textBody.trim().startsWith('{')) {
@@ -370,7 +399,10 @@ async function fetchTrackCues(
   }
 
   try {
-    const xmlRes = await fetch(normalizedUrl, { signal: AbortSignal.timeout(3200) });
+    const xmlRes = await fetch(normalizedUrl, {
+      signal: AbortSignal.timeout(2200),
+      headers: fetchHeaders,
+    });
     if (xmlRes.ok) {
       const xml = await xmlRes.text();
       const xmlEvents: RawYouTubeEventCue[] = [];
@@ -443,11 +475,137 @@ function classifyGeminiError(
 async function startServer() {
   const app = express();
   app.set('trust proxy', true);
+  app.disable('x-powered-by');
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
+    next();
+  });
   app.use(express.json({ limit: '4mb' }));
+
+  const firebaseProjectId = (() => {
+    try {
+      const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+      if (fs.existsSync(cfgPath)) {
+        const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { projectId?: string };
+        return typeof parsed.projectId === 'string' ? parsed.projectId.trim() : '';
+      }
+    } catch {
+      // Ignore missing config
+    }
+    return '';
+  })();
+
+  let cachedFirebaseCerts: Record<string, string> = {};
+  let cachedFirebaseCertsExpiresAt = 0;
+
+  async function getFirebasePublicCerts(): Promise<Record<string, string>> {
+    if (Date.now() < cachedFirebaseCertsExpiresAt && Object.keys(cachedFirebaseCerts).length > 0) {
+      return cachedFirebaseCerts;
+    }
+    const resp = await fetch(
+      'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+      { signal: AbortSignal.timeout(4000) },
+    );
+    if (!resp.ok) {
+      throw new Error(`CERT_FETCH_${resp.status}`);
+    }
+    const certs = (await resp.json()) as Record<string, string>;
+    const cc = resp.headers.get('cache-control') || '';
+    const maxAgeMatch = /max-age=(\d+)/i.exec(cc);
+    const maxAgeMs = maxAgeMatch ? Math.min(Number(maxAgeMatch[1]), 21600) * 1000 : 3600_000;
+    cachedFirebaseCerts = certs;
+    cachedFirebaseCertsExpiresAt = Date.now() + Math.max(60_000, maxAgeMs);
+    return certs;
+  }
+
+  async function verifyFirebaseIdToken(idToken: string): Promise<{ uid: string } | null> {
+    if (!firebaseProjectId || typeof idToken !== 'string') return null;
+    const parts = idToken.trim().split('.');
+    if (parts.length !== 3) return null;
+    const [headerB64, payloadB64, sigB64] = parts;
+    if (!headerB64 || !payloadB64 || !sigB64) return null;
+
+    let header: { alg?: string; kid?: string };
+    let payload: {
+      aud?: string;
+      iss?: string;
+      sub?: string;
+      exp?: number;
+      iat?: number;
+      email_verified?: boolean;
+    };
+    try {
+      header = JSON.parse(Buffer.from(headerB64, 'base64url').toString('utf8'));
+      payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    } catch {
+      return null;
+    }
+
+    if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
+      return null;
+    }
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (
+      payload.aud !== firebaseProjectId ||
+      payload.iss !== `https://securetoken.google.com/${firebaseProjectId}` ||
+      !isValidExtensionUid(payload.sub) ||
+      typeof payload.exp !== 'number' ||
+      payload.exp <= nowSec ||
+      typeof payload.iat !== 'number' ||
+      payload.iat > nowSec + 60 ||
+      payload.email_verified !== true
+    ) {
+      return null;
+    }
+
+    try {
+      const certs = await getFirebasePublicCerts();
+      const certPem = certs[header.kid];
+      if (!certPem) return null;
+      const verifier = crypto.createVerify('RSA-SHA256');
+      verifier.update(`${headerB64}.${payloadB64}`);
+      verifier.end();
+      const ok = verifier.verify(certPem, Buffer.from(sigB64, 'base64url'));
+      if (!ok) return null;
+      return { uid: payload.sub.trim() };
+    } catch {
+      return null;
+    }
+  }
 
   const extensionSigningSecret =
     process.env.EXTENSION_SIGNING_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
   const extensionInboxMap = new Map<string, SanitizedExtensionCaptureInput[]>();
+  const syncTokenRateMap = new Map<string, { count: number; resetAt: number }>();
+
+  function setBoundedInbox(uid: string, items: SanitizedExtensionCaptureInput[]): void {
+    if (extensionInboxMap.has(uid)) {
+      extensionInboxMap.delete(uid);
+    } else if (extensionInboxMap.size >= 5000) {
+      const oldestKey = extensionInboxMap.keys().next().value;
+      if (oldestKey !== undefined) extensionInboxMap.delete(oldestKey);
+    }
+    extensionInboxMap.set(uid, items);
+  }
+
+  function isSyncTokenRateLimited(ip: string): boolean {
+    const now = Date.now();
+    const key = ip || 'unknown';
+    const current = syncTokenRateMap.get(key);
+    if (!current || now >= current.resetAt) {
+      if (syncTokenRateMap.size >= 5000) {
+        const firstKey = syncTokenRateMap.keys().next().value;
+        if (firstKey !== undefined) syncTokenRateMap.delete(firstKey);
+      }
+      syncTokenRateMap.set(key, { count: 1, resetAt: now + 60_000 });
+      return false;
+    }
+    if (current.count >= 25) return true;
+    current.count += 1;
+    return false;
+  }
 
   function getAllowedExtensionOrigin(req: express.Request): string | null {
     const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
@@ -462,7 +620,17 @@ async function startServer() {
     return null;
   }
 
-  app.use(['/api/define', '/api/explain-context', '/api/youtube-import', '/api/extension'], (req, res, next) => {
+  app.use(
+    [
+      '/api/define',
+      '/api/explain-context',
+      '/api/translate-cues',
+      '/api/translate-inline',
+      '/api/summarize-page',
+      '/api/youtube-import',
+      '/api/extension',
+    ],
+    (req, res, next) => {
     const allowedOrigin = getAllowedExtensionOrigin(req);
     if (allowedOrigin) {
       res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
@@ -486,16 +654,47 @@ async function startServer() {
     return verified ? { uid: verified.uid } : null;
   }
 
-  app.post('/api/extension/sync-token', (req, res) => {
-    const uid = typeof req.body?.uid === 'string' ? req.body.uid.trim() : '';
-    if (!isValidExtensionUid(uid)) {
-      res.status(400).json({
-        code: 'BAD_UID',
-        message: 'Mã định danh không hợp lệ.',
+  app.post('/api/extension/sync-token', async (req, res) => {
+    if (isSyncTokenRateLimited(req.ip || '')) {
+      res.status(429).json({
+        code: 'RATE_LIMITED',
+        message: 'Quá nhiều yêu cầu cấp mã đồng bộ. Vui lòng thử lại sau ít phút.',
       });
       return;
     }
-    const syncToken = createExtensionSyncToken(uid, extensionSigningSecret);
+
+    const authHeader =
+      typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+    const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader);
+
+    let verifiedUid: string;
+    if (bearerMatch) {
+      const fbUser = await verifyFirebaseIdToken(bearerMatch[1]);
+      if (!fbUser) {
+        res.status(401).json({
+          code: 'UNAUTHORIZED',
+          message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.',
+        });
+        return;
+      }
+      verifiedUid = fbUser.uid;
+    } else {
+      // Guest sessions never accept caller-chosen UIDs — reuse only a verified guest token
+      // previously minted by this server, otherwise generate a high-entropy random guest ID.
+      const existingToken =
+        typeof req.body?.existingToken === 'string' ? req.body.existingToken.trim() : '';
+      const verifiedGuest = existingToken
+        ? verifyExtensionSyncToken(existingToken, extensionSigningSecret)
+        : null;
+      if (verifiedGuest && verifiedGuest.uid.startsWith('guest-')) {
+        verifiedUid = verifiedGuest.uid;
+      } else {
+        verifiedUid = `guest-${crypto.randomBytes(16).toString('hex')}`;
+      }
+    }
+
+    const syncToken = createExtensionSyncToken(verifiedUid, extensionSigningSecret);
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ syncToken, expiresInDays: 30 });
   });
 
@@ -527,7 +726,7 @@ async function startServer() {
         ),
     );
     const updated = [sanitized, ...deduped].slice(0, 100);
-    extensionInboxMap.set(authCtx.uid, updated);
+    setBoundedInbox(authCtx.uid, updated);
 
     res.status(201).json({
       ok: true,
@@ -546,7 +745,57 @@ async function startServer() {
       return;
     }
     const items = extensionInboxMap.get(authCtx.uid) ?? [];
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ items });
+  });
+
+  const extensionWordbooksMap = new Map<string, Array<{ id: string; nameVi: string }>>();
+  const DEFAULT_EXT_WORDBOOKS = [
+    { id: 'wb-video', nameVi: 'Video eJOY & YouTube' },
+    { id: 'wb-camera', nameVi: 'Camera Dex Thực địa' },
+    { id: 'wb-reading', nameVi: 'Đọc hiểu & Báo chí' },
+  ];
+
+  app.post('/api/extension/wordbooks', (req, res) => {
+    const authCtx = authenticateExtensionRequest(req);
+    if (!authCtx) {
+      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Mã đồng bộ Extension không hợp lệ.' });
+      return;
+    }
+    const rawList = Array.isArray(req.body?.wordbooks) ? req.body.wordbooks : [];
+    const cleaned = rawList
+      .slice(0, 30)
+      .map((item: unknown) => {
+        if (!item || typeof item !== 'object') return null;
+        const row = item as Record<string, unknown>;
+        const id = typeof row.id === 'string' ? row.id.trim() : '';
+        const nameVi = typeof row.nameVi === 'string' ? row.nameVi.trim().slice(0, 80) : '';
+        if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !nameVi) return null;
+        return { id, nameVi };
+      })
+      .filter((x: { id: string; nameVi: string } | null): x is { id: string; nameVi: string } => x !== null);
+
+    if (extensionWordbooksMap.size >= 5000 && !extensionWordbooksMap.has(authCtx.uid)) {
+      const oldest = extensionWordbooksMap.keys().next().value;
+      if (oldest !== undefined) extensionWordbooksMap.delete(oldest);
+    }
+    extensionWordbooksMap.set(authCtx.uid, cleaned.length > 0 ? cleaned : DEFAULT_EXT_WORDBOOKS);
+    res.json({ ok: true, count: cleaned.length });
+  });
+
+  app.get('/api/extension/stats', (req, res) => {
+    const authCtx = authenticateExtensionRequest(req);
+    if (!authCtx) {
+      res.status(401).json({ code: 'UNAUTHORIZED', message: 'Mã đồng bộ Extension không hợp lệ.' });
+      return;
+    }
+    const items = extensionInboxMap.get(authCtx.uid) ?? [];
+    const wordbooks = extensionWordbooksMap.get(authCtx.uid) ?? DEFAULT_EXT_WORDBOOKS;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      inboxCount: items.length,
+      wordbooks,
+    });
   });
 
   app.post('/api/extension/inbox/ack', (req, res) => {
@@ -565,7 +814,7 @@ async function startServer() {
     const remaining = (extensionInboxMap.get(authCtx.uid) ?? []).filter(
       (item) => !idSet.has(item.id),
     );
-    extensionInboxMap.set(authCtx.uid, remaining);
+    setBoundedInbox(authCtx.uid, remaining);
     res.json({ ok: true, remainingCount: remaining.length });
   });
 
@@ -578,12 +827,17 @@ async function startServer() {
       }
 
       const forwardedProto = req.headers['x-forwarded-proto'];
-      const proto =
+      const rawProto =
         typeof forwardedProto === 'string' && forwardedProto.trim()
-          ? forwardedProto.split(',')[0].trim()
-          : req.protocol || 'http';
-      const host = req.get('host') || `localhost:${PORT}`;
-      const apiBaseUrl = `${proto}://${host}`;
+          ? forwardedProto.split(',')[0].trim().toLowerCase()
+          : (req.protocol || 'http').toLowerCase();
+      const proto = rawProto === 'https' ? 'https' : 'http';
+      const rawHost = (req.get('host') || '').trim();
+      const safeHost =
+        rawHost.length > 0 && rawHost.length <= 253 && /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)
+          ? rawHost
+          : `localhost:${PORT}`;
+      const apiBaseUrl = `${proto}://${safeHost}`;
 
       const zip = new JSZip();
       const addDirectory = (dirPath: string, zipPrefix: string) => {
@@ -611,7 +865,7 @@ async function startServer() {
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader(
         'Content-Disposition',
-        'attachment; filename="lingualens-ejoy-extension.zip"',
+        'attachment; filename="hualolend-ejoy-extension.zip"',
       );
       res.setHeader('Cache-Control', 'no-store');
       res.send(zipBuffer);
@@ -669,7 +923,7 @@ async function startServer() {
 
       const response = await generateWithResilience(
         ai,
-        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: {
@@ -683,16 +937,20 @@ async function startServer() {
               {
                 text:
                   'Identify the single main everyday physical object in the center of this photo for a Vietnamese learner of English. ' +
+                  'Be specific and accurate (e.g. "ceramic mug", "wireless mouse", "ballpoint pen", "eyeglasses", "mechanical keyboard", "backpack" rather than vague generic words). ' +
                   'If the image is completely blurry, dark, blank, or has no clear object, set recognized=false and confidence=0.2. ' +
-                  'Otherwise set recognized=true, estimate confidence from 0.0 to 1.0, provide the common singular English noun (lowercase, e.g. "cup", "ballpoint pen", "eyeglasses"), ' +
+                  'Otherwise set recognized=true, estimate confidence from 0.0 to 1.0, provide the common singular English noun (lowercase), ' +
                   'standard IPA pronunciation enclosed in slashes (e.g. "/kʌp/"), concise natural Vietnamese meaning (lowercase, e.g. "cái cốc"), ' +
                   'one short natural English example sentence (6-10 words) using the word, and its natural Vietnamese translation.',
               },
             ],
           },
           config: {
+            ...(model === 'gemini-helium'
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
             systemInstruction:
-              'You are LinguaLens vocabulary assistant. Always respond strictly in the requested JSON schema. Keep Vietnamese meanings and translations natural and accurate for everyday learners.',
+              'You are LinguaDex vocabulary assistant. Always respond strictly in the requested JSON schema. Keep Vietnamese meanings and translations natural and accurate for everyday learners.',
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -808,12 +1066,12 @@ async function startServer() {
 
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Write a short, natural everyday English reading passage (65-95 words) for a Vietnamese learner at CEFR ${level} level about the topic "${topic}". Also provide a natural Vietnamese translation of the passage and a concise title in English.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -1012,7 +1270,7 @@ async function startServer() {
           const numbered = extracted.paragraphs.map((p, idx) => `${idx + 1}. ${p.en}`).join('\n');
           const aiRes = await generateWithResilience(
             ai,
-            ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+            ['gemini-3.5-flash-lite', 'gemini-helium'],
             (model) => ({
               model,
               contents: `Title: ${extracted.titleEn}\nParagraphs (${extracted.paragraphs.length}):\n${numbered}`,
@@ -1127,43 +1385,50 @@ async function startServer() {
     }
 
     try {
-      const fastCall = ai.models.generateContent({
-        model: 'gemini-3.1-flash-lite',
-        contents: `Define "${cleanedWord}"${
-          contextSentence ? ` (in: "${contextSentence}")` : ''
-        } for a Vietnamese learner. Return word, IPA in slashes, Vietnamese partOfSpeech, concise natural meaningVi, short exampleEn, exampleVi, up to 3 synonyms.`,
-        config: {
-          systemInstruction:
-            'Fast concise English-Vietnamese learner dictionary. Return valid JSON matching schema.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              word: { type: Type.STRING },
-              phonetic: { type: Type.STRING },
-              partOfSpeech: { type: Type.STRING },
-              meaningVi: { type: Type.STRING },
-              exampleEn: { type: Type.STRING },
-              exampleVi: { type: Type.STRING },
-              synonyms: { type: Type.ARRAY, items: { type: Type.STRING } },
+      const fastCall = generateWithResilience(
+        ai,
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
+        (model) => ({
+          model,
+          contents: `Define "${cleanedWord}"${
+            contextSentence ? ` (in: "${contextSentence}")` : ''
+          } for a Vietnamese learner. Return word, IPA in slashes, Vietnamese partOfSpeech, concise natural meaningVi, short exampleEn, exampleVi, up to 3 synonyms.`,
+          config: {
+            ...(model === 'gemini-helium'
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
+            systemInstruction:
+              'Fast concise English-Vietnamese learner dictionary. Return valid JSON matching schema.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                word: { type: Type.STRING },
+                phonetic: { type: Type.STRING },
+                partOfSpeech: { type: Type.STRING },
+                meaningVi: { type: Type.STRING },
+                exampleEn: { type: Type.STRING },
+                exampleVi: { type: Type.STRING },
+                synonyms: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: [
+                'word',
+                'phonetic',
+                'partOfSpeech',
+                'meaningVi',
+                'exampleEn',
+                'exampleVi',
+                'synonyms',
+              ],
             },
-            required: [
-              'word',
-              'phonetic',
-              'partOfSpeech',
-              'meaningVi',
-              'exampleEn',
-              'exampleVi',
-              'synonyms',
-            ],
           },
-        },
-      });
+        }),
+      );
 
       const response = await Promise.race([
         fastCall,
         new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('DEFINE_TIMEOUT')), 2800),
+          setTimeout(() => reject(new Error('DEFINE_TIMEOUT')), 4500),
         ),
       ]);
 
@@ -1225,7 +1490,7 @@ async function startServer() {
 
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Analyze this English text for a Vietnamese learner: "${rawText}". Provide:
@@ -1234,7 +1499,7 @@ async function startServer() {
 3) Any notable idioms, collocations, or phrasal verbs in the text (idiomsOrPhrasalVerbs).
 4) Up to 4 useful vocabulary items from the text (keyVocabulary) with phonetic IPA, Vietnamese part of speech, Vietnamese meaning, and short English/Vietnamese example.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -1356,7 +1621,7 @@ async function startServer() {
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: {
@@ -1378,8 +1643,11 @@ async function startServer() {
             ],
           },
           config: {
+            ...(model === 'gemini-helium'
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
             systemInstruction:
-              'You are LinguaLens scene vocabulary tutor. Respond strictly in JSON matching the schema.',
+              'You are LinguaDex scene vocabulary tutor. Respond strictly in JSON matching the schema.',
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -1435,11 +1703,6 @@ async function startServer() {
       }>(response.text);
 
       usage.count += 1;
-      const clampPct = (val: unknown, fallback: number) => {
-        const n = Number(val);
-        if (!Number.isFinite(n)) return fallback;
-        return Math.max(0, Math.min(100, Math.round(n)));
-      };
       const defaultBoxes: [number, number, number, number][] = [
         [14, 10, 56, 44],
         [44, 30, 82, 68],
@@ -1452,10 +1715,16 @@ async function startServer() {
             .slice(0, 4)
             .map((o, idx) => {
               const rawBox = Array.isArray(o.box) && o.box.length === 4 ? o.box : defaultBoxes[idx % defaultBoxes.length];
-              const yMin = clampPct(rawBox[0], 15);
-              const xMin = clampPct(rawBox[1], 15);
-              const yMax = Math.max(yMin + 10, clampPct(rawBox[2], 65));
-              const xMax = Math.max(xMin + 10, clampPct(rawBox[3], 65));
+              const scaleFactor = rawBox.some((v) => Number(v) > 100) ? 0.1 : 1;
+              const toPct = (val: unknown, fallback: number) => {
+                const n = Number(val);
+                if (!Number.isFinite(n)) return fallback;
+                return Math.max(0, Math.min(100, Math.round(n * scaleFactor)));
+              };
+              const yMin = Math.min(88, toPct(rawBox[0], 15));
+              const xMin = Math.min(88, toPct(rawBox[1], 15));
+              const yMax = Math.min(98, Math.max(yMin + 10, toPct(rawBox[2], 65)));
+              const xMax = Math.min(98, Math.max(xMin + 10, toPct(rawBox[3], 65)));
               return {
                 word: (o.word || '').trim(),
                 phonetic: (o.phonetic || '').trim(),
@@ -1466,7 +1735,7 @@ async function startServer() {
                 collocations: Array.isArray(o.collocations)
                   ? o.collocations.filter((c): c is string => typeof c === 'string').slice(0, 3)
                   : [],
-                box: [yMin, xMin, Math.min(98, yMax), Math.min(98, xMax)] as [
+                box: [yMin, xMin, yMax, xMax] as [
                   number,
                   number,
                   number,
@@ -1530,12 +1799,12 @@ async function startServer() {
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Target or reference English line: "${targetSentence}". Learner's spoken/typed response: "${learnerInput}". Give concise constructive feedback in Vietnamese (2 sentences max covering pronunciation/grammar/word choice) and one natural native alternative response.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -1599,14 +1868,14 @@ async function startServer() {
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Check and upgrade this English sentence written by a Vietnamese learner: "${sentence}"${
             targetWord ? ` (target vocabulary word: "${targetWord}")` : ''
           }. Score from 1 to 10, give grammatically corrected version (correctedEn), natural Band 7.5+ native upgrade (nativeUpgradeEn), up to 3 concise grammar issues in Vietnamese (grammarIssues), and brief encouragement/explanation in Vietnamese (explanationVi).`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -1689,7 +1958,9 @@ async function startServer() {
     }
 
     try {
-      const ttsPrompt = slow ? `Speak slowly and clearly: ${text}` : text;
+      // Never prepend natural-language instructions to raw text on fallback TTS calls,
+      // otherwise the model literally speaks "Speak slowly and clearly:" aloud.
+      const ttsPrompt = text;
       const attempts = [
         () =>
           ttsAi.models.generateContent({
@@ -2009,12 +2280,45 @@ async function startServer() {
       cachedImport.payload.hasCaptions === true &&
       Array.isArray(cachedImport.payload.cues) &&
       (cachedImport.payload.cues as unknown[]).length > 0 &&
-      (fastStart || !cachedImport.payload.hasMoreChunks)
+      (fastStart ||
+        (!cachedImport.payload.hasMoreChunks && !cachedImport.payload.needsTranslation))
     ) {
-      res.json(cachedImport.payload);
+      const rawCues = cachedImport.payload.cues as Array<{ en?: string; vi?: string } & Record<string, unknown>>;
+      const isViOriginal = cachedImport.payload.originalLang === 'vi';
+      const hydratedCues = rawCues.map((c) => {
+        if (isViOriginal) {
+          if (c.en && String(c.en).trim()) return c;
+          const cachedEn = c.vi ? subtitleLineTranslationCache.get(`vi2en::${String(c.vi).trim().toLowerCase()}`) : '';
+          return cachedEn ? { ...c, en: cachedEn } : c;
+        }
+        if (c.vi && String(c.vi).trim()) return c;
+        const cachedVi = c.en ? subtitleLineTranslationCache.get(String(c.en).trim().toLowerCase()) : '';
+        return cachedVi ? { ...c, vi: cachedVi } : c;
+      });
+      const stillNeedsTranslation = hydratedCues.some(
+        (c) => !c.vi || !String(c.vi).trim() || !c.en || !String(c.en).trim(),
+      );
+      res.json({
+        ...cachedImport.payload,
+        cues: hydratedCues,
+        needsTranslation: stillNeedsTranslation,
+      });
       return;
     }
 
+    const dedupeKey = `${youtubeId}:${fastStart ? 'fast' : 'full'}`;
+    const existingInFlight = inFlightYoutubeImports.get(dedupeKey);
+    if (existingInFlight) {
+      try {
+        const sharedPayload = await existingInFlight;
+        res.json(sharedPayload);
+      } catch {
+        res.status(502).json({ code: 'YT_IMPORT_FAILED', message: 'Không nạp được phụ đề lúc này.' });
+      }
+      return;
+    }
+
+    const computeImportPayload = async (): Promise<Record<string, unknown>> => {
     let title =
       typeof req.body?.title === 'string' && req.body.title.trim()
         ? req.body.title.trim().slice(0, 140)
@@ -2036,6 +2340,27 @@ async function startServer() {
       if (curatedMatch.coverImageUrl) {
         thumbnailUrl = curatedMatch.coverImageUrl;
       }
+      if (curatedMatch.transcriptSource === 'ai-audio-transcript') {
+        const verifiedPayload: Record<string, unknown> = {
+          youtubeId,
+          title: curatedMatch.titleEn || title,
+          titleEn: curatedMatch.titleEn || title,
+          titleVi: curatedMatch.titleVi || title,
+          author: curatedMatch.channelVi || author,
+          thumbnailUrl,
+          durationSec: ytDurationSec || curatedMatch.durationSec,
+          hasCaptions: true,
+          source: 'ai-audio-transcript',
+          transcribedUntilSec:
+            curatedMatch.transcribedUntilSec ??
+            curatedMatch.cues[curatedMatch.cues.length - 1]?.endSec ??
+            60,
+          hasMoreChunks: Boolean(curatedMatch.hasMoreChunks),
+          cues: curatedMatch.cues,
+        };
+        setBoundedYoutubeImportCache(youtubeId, verifiedPayload);
+        return verifiedPayload;
+      }
     }
 
     const oembedTask = (async (): Promise<{
@@ -2049,7 +2374,7 @@ async function startServer() {
       try {
         const oembedRes = await fetch(
           `https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${youtubeId}&format=json`,
-          { signal: AbortSignal.timeout(1000) },
+          { signal: AbortSignal.timeout(1600) },
         );
         if (!oembedRes.ok) return null;
         const meta = (await oembedRes.json()) as {
@@ -2067,10 +2392,14 @@ async function startServer() {
       }
     })();
 
-    // 2. Try YouTube Watch HTML captionTracks + Innertube player clients + timedtext + oEmbed IN PARALLEL (tight 1.0s budget)
-    let rawEnglishCues: { startSec: number; endSec: number; en: string }[] = [];
-    let rawEnglishIsManual = false;
-    let rawVietnameseCues: { startSec: number; endSec: number; en: string }[] = [];
+    // 2. Race YouTube Watch HTML + Innertube clients + timedtext IN PARALLEL with realistic 2.8s budget
+    // Return IMMEDIATELY on the first non-empty English caption track instead of waiting for all scrapers!
+    type CaptionCandidateResult = {
+      enCues: { startSec: number; endSec: number; en: string }[];
+      enIsManual: boolean;
+      viCues: { startSec: number; endSec: number; en: string }[];
+      durationSec?: number;
+    };
 
     const innertubeClients = [
       {
@@ -2084,6 +2413,16 @@ async function startServer() {
         gl: 'US',
       },
       {
+        clientName: 'IOS',
+        clientVersion: '19.45.4',
+        deviceMake: 'Apple',
+        deviceModel: 'iPhone16,2',
+        osName: 'iPhone',
+        osVersion: '18.1.0',
+        hl: 'en',
+        gl: 'US',
+      },
+      {
         clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
         clientVersion: '2.0',
         hl: 'en',
@@ -2091,147 +2430,183 @@ async function startServer() {
       },
     ];
 
-    const watchHtmlTask = (async (): Promise<{
-      enCues: { startSec: number; endSec: number; en: string }[];
-      enIsManual: boolean;
-      viCues: { startSec: number; endSec: number; en: string }[];
-      durationSec?: number;
-    }> => {
-      try {
-        const watchRes = await fetch(
-          `https://www.youtube.com/watch?v=${youtubeId}&hl=en&bpctr=9999999999&has_verified=1`,
-          {
-            signal: AbortSignal.timeout(1000),
-            headers: {
-              'User-Agent':
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-              'Accept-Language': 'en-US,en;q=0.9',
-            },
-          },
-        );
-        if (!watchRes.ok) return { enCues: [], enIsManual: false, viCues: [] };
-        const html = await watchRes.text();
-        let dur: number | undefined;
-        const durMatch = /"lengthSeconds":"(\d+)"/.exec(html);
-        if (durMatch?.[1]) {
-          const d = Number(durMatch[1]);
-          if (Number.isFinite(d) && d > 0) dur = d;
-        }
-        const rawTracksJson = extractJsonArrayAfterMarker(html, '"captionTracks":');
-        if (!rawTracksJson) return { enCues: [], enIsManual: false, viCues: [], durationSec: dur };
-        const tracks = JSON.parse(rawTracksJson) as CaptionTrackCandidate[];
-        const enTrack = pickBestEnglishTrack(tracks);
-        const viTrack = pickBestVietnameseTrack(tracks);
-        const [enCues, viCues] = await Promise.all([
-          enTrack?.baseUrl ? fetchTrackCues(enTrack.baseUrl) : Promise.resolve([]),
-          viTrack?.baseUrl ? fetchTrackCues(viTrack.baseUrl) : Promise.resolve([]),
-        ]);
-        return {
-          enCues,
-          enIsManual: Boolean(enTrack && enTrack.kind !== 'asr'),
-          viCues,
-          durationSec: dur,
-        };
-      } catch {
-        return { enCues: [], enIsManual: false, viCues: [] };
-      }
-    })();
+    let firstWinner: CaptionCandidateResult | null = null;
+    if (Date.now() >= youtubeBotBlockedUntilMs) {
+      const botAbort = new AbortController();
+      let botBlockedDetected = false;
+      const markBotBlocked = () => {
+        if (botBlockedDetected) return;
+        botBlockedDetected = true;
+        youtubeBotBlockedUntilMs = Date.now() + 5 * 60 * 1000;
+        botAbort.abort();
+      };
 
-    const innertubeTasks = innertubeClients.map(async (client) => {
-      try {
-        const playerRes = await fetch(
-          'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
-          {
-            method: 'POST',
-            signal: AbortSignal.timeout(1000),
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              videoId: youtubeId,
-              context: {
-                client,
-                thirdParty: { embedUrl: 'https://www.youtube.com/' },
+      const timedTextTask: Promise<CaptionCandidateResult> = fetchTrackCues(
+        `https://www.youtube.com/api/timedtext?v=${youtubeId}&lang=en&fmt=json3`,
+      )
+        .then((enCues) => ({
+          enCues,
+          enIsManual: enCues.length > 0,
+          viCues: [] as { startSec: number; endSec: number; en: string }[],
+        }))
+        .catch(() => ({
+          enCues: [],
+          enIsManual: false,
+          viCues: [] as { startSec: number; endSec: number; en: string }[],
+        }));
+
+      const fastWatchTask = (async (): Promise<CaptionCandidateResult> => {
+        try {
+          const watchRes = await fetch(
+            `https://www.youtube.com/watch?v=${youtubeId}&hl=en&bpctr=9999999999&has_verified=1`,
+            {
+              signal: AbortSignal.any([botAbort.signal, AbortSignal.timeout(1800)]),
+              headers: {
+                'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+                'Accept-Language': 'en-US,en;q=0.9',
               },
-            }),
-          },
-        );
-        if (!playerRes.ok) return { enCues: [], enIsManual: false, viCues: [] };
-        const pJson = (await playerRes.json()) as {
-          videoDetails?: { lengthSeconds?: string };
-          captions?: {
-            playerCaptionsTracklistRenderer?: {
-              captionTracks?: CaptionTrackCandidate[];
+            },
+          );
+          if (!watchRes.ok) return { enCues: [], enIsManual: false, viCues: [] };
+          const html = await watchRes.text();
+          if (html.includes('"LOGIN_REQUIRED"') || html.includes('not a bot')) {
+            markBotBlocked();
+            return { enCues: [], enIsManual: false, viCues: [] };
+          }
+          let dur: number | undefined;
+          const durMatch = /"lengthSeconds":"(\d+)"/.exec(html);
+          if (durMatch?.[1]) {
+            const d = Number(durMatch[1]);
+            if (Number.isFinite(d) && d > 0) dur = d;
+          }
+          const rawTracksJson = extractJsonArrayAfterMarker(html, '"captionTracks":');
+          if (!rawTracksJson) return { enCues: [], enIsManual: false, viCues: [], durationSec: dur };
+          const tracks = JSON.parse(rawTracksJson) as CaptionTrackCandidate[];
+          const enTrack = pickBestEnglishTrack(tracks);
+          const viTrack = pickBestVietnameseTrack(tracks);
+          const [enCues, viCues] = await Promise.all([
+            enTrack?.baseUrl ? fetchTrackCues(enTrack.baseUrl) : Promise.resolve([]),
+            viTrack?.baseUrl ? fetchTrackCues(viTrack.baseUrl) : Promise.resolve([]),
+          ]);
+          return {
+            enCues,
+            enIsManual: Boolean(enTrack && enTrack.kind !== 'asr'),
+            viCues,
+            durationSec: dur,
+          };
+        } catch {
+          return { enCues: [], enIsManual: false, viCues: [] };
+        }
+      })();
+
+      const fastInnertubeTasks = innertubeClients.map(async (client): Promise<CaptionCandidateResult> => {
+        try {
+          const playerRes = await fetch(
+            'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+            {
+              method: 'POST',
+              signal: AbortSignal.any([botAbort.signal, AbortSignal.timeout(1600)]),
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                videoId: youtubeId,
+                context: {
+                  client,
+                  thirdParty: { embedUrl: 'https://www.youtube.com/' },
+                },
+              }),
+            },
+          );
+          if (!playerRes.ok) return { enCues: [], enIsManual: false, viCues: [] };
+          const pJson = (await playerRes.json()) as {
+            playabilityStatus?: { status?: string; reason?: string };
+            videoDetails?: { lengthSeconds?: string };
+            captions?: {
+              playerCaptionsTracklistRenderer?: {
+                captionTracks?: CaptionTrackCandidate[];
+              };
             };
           };
+          if (
+            pJson.playabilityStatus?.status === 'LOGIN_REQUIRED' ||
+            /not a bot/i.test(pJson.playabilityStatus?.reason || '')
+          ) {
+            markBotBlocked();
+            return { enCues: [], enIsManual: false, viCues: [] };
+          }
+          const lenNum = Number(pJson.videoDetails?.lengthSeconds);
+          const dur = Number.isFinite(lenNum) && lenNum > 0 ? lenNum : undefined;
+          const tracks = pJson.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+          const enTrack = pickBestEnglishTrack(tracks);
+          const viTrack = pickBestVietnameseTrack(tracks);
+          const [enCues, viCues] = await Promise.all([
+            enTrack?.baseUrl ? fetchTrackCues(enTrack.baseUrl) : Promise.resolve([]),
+            viTrack?.baseUrl ? fetchTrackCues(viTrack.baseUrl) : Promise.resolve([]),
+          ]);
+          return {
+            enCues,
+            enIsManual: Boolean(enTrack && enTrack.kind !== 'asr'),
+            viCues,
+            durationSec: dur,
+          };
+        } catch {
+          return { enCues: [], enIsManual: false, viCues: [] };
+        }
+      });
+
+      const activeTasks = [fastWatchTask, ...fastInnertubeTasks, timedTextTask];
+      let bestViFallback: CaptionCandidateResult | null = null;
+      firstWinner = await new Promise<CaptionCandidateResult | null>((resolve) => {
+        let remaining = activeTasks.length;
+        let resolved = false;
+        const onBotAbort = () => {
+          if (!resolved) {
+            resolved = true;
+            resolve(bestViFallback);
+          }
         };
-        const lenNum = Number(pJson.videoDetails?.lengthSeconds);
-        const dur = Number.isFinite(lenNum) && lenNum > 0 ? lenNum : undefined;
-        const tracks = pJson.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
-        const enTrack = pickBestEnglishTrack(tracks);
-        const viTrack = pickBestVietnameseTrack(tracks);
-        const [enCues, viCues] = await Promise.all([
-          enTrack?.baseUrl ? fetchTrackCues(enTrack.baseUrl) : Promise.resolve([]),
-          viTrack?.baseUrl ? fetchTrackCues(viTrack.baseUrl) : Promise.resolve([]),
-        ]);
-        return {
-          enCues,
-          enIsManual: Boolean(enTrack && enTrack.kind !== 'asr'),
-          viCues,
-          durationSec: dur,
-        };
-      } catch {
-        return { enCues: [], enIsManual: false, viCues: [] };
-      }
-    });
+        botAbort.signal.addEventListener('abort', onBotAbort, { once: true });
+        for (const task of activeTasks) {
+          task
+            .then((resCand) => {
+              if (!resolved && resCand.enCues.length > 0) {
+                resolved = true;
+                botAbort.signal.removeEventListener('abort', onBotAbort);
+                resolve(resCand);
+                return;
+              }
+              if (!bestViFallback && resCand.viCues.length > 0) {
+                bestViFallback = resCand;
+              }
+              remaining -= 1;
+              if (!resolved && remaining === 0) {
+                botAbort.signal.removeEventListener('abort', onBotAbort);
+                resolve(bestViFallback);
+              }
+            })
+            .catch(() => {
+              remaining -= 1;
+              if (!resolved && remaining === 0) {
+                botAbort.signal.removeEventListener('abort', onBotAbort);
+                resolve(bestViFallback);
+              }
+            });
+        }
+      });
+    }
 
-    const timedTextTask = fetchTrackCues(
-      `https://www.youtube.com/api/timedtext?v=${youtubeId}&lang=en&fmt=json3`,
-    )
-      .then((enCues) => ({
-        enCues,
-        enIsManual: enCues.length > 0,
-        viCues: [] as { startSec: number; endSec: number; en: string }[],
-      }))
-      .catch(() => ({
-        enCues: [],
-        enIsManual: false,
-        viCues: [] as { startSec: number; endSec: number; en: string }[],
-      }));
-
-    const searchDurationTask = (async (): Promise<number | undefined> => {
-      if (ytDurationSec) return ytDurationSec;
-      try {
-        const sRes = await fetch(
-          `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeId)}&hl=en&gl=US`,
-          {
-            signal: AbortSignal.timeout(1000),
-            headers: {
-              'User-Agent':
-                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-            },
-          },
-        );
-        if (!sRes.ok) return undefined;
-        const html = await sRes.text();
-        const vidIdx = html.indexOf(`"videoId":"${youtubeId}"`);
-        if (vidIdx < 0) return undefined;
-        const slice = html.slice(vidIdx, vidIdx + 2800);
-        const durMatch = /"simpleText":"(\d{1,2}:\d{2}(?::\d{2})?)"/.exec(slice);
-        if (!durMatch?.[1]) return undefined;
-        const parts = durMatch[1].split(':').map(Number);
-        if (parts.some((n) => !Number.isFinite(n))) return undefined;
-        if (parts.length === 2) return parts[0] * 60 + parts[1];
-        if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-        return undefined;
-      } catch {
-        return undefined;
-      }
-    })();
-
-    const [oembedMeta, captionCandidates, fallbackDuration] = await Promise.all([
+    const oembedMeta = await Promise.race([
       oembedTask,
-      Promise.all([watchHtmlTask, ...innertubeTasks, timedTextTask]),
-      searchDurationTask,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 250)),
     ]);
+
+    let rawEnglishCues: { startSec: number; endSec: number; en: string }[] = firstWinner?.enCues ?? [];
+    let rawEnglishIsManual = Boolean(firstWinner?.enIsManual);
+    let rawVietnameseCues: { startSec: number; endSec: number; en: string }[] = firstWinner?.viCues ?? [];
+    if (!ytDurationSec && firstWinner?.durationSec) {
+      ytDurationSec = firstWinner.durationSec;
+    }
+
     if (oembedMeta?.title && title.startsWith('Video YouTube (')) {
       title = oembedMeta.title;
     } else if (oembedMeta?.title && !req.body?.title) {
@@ -2243,41 +2618,42 @@ async function startServer() {
     if (oembedMeta?.thumbnailUrl) {
       thumbnailUrl = oembedMeta.thumbnailUrl;
     }
-    for (const cand of captionCandidates) {
-      if (!ytDurationSec && 'durationSec' in cand && typeof cand.durationSec === 'number') {
-        ytDurationSec = cand.durationSec;
-      }
-      if (rawVietnameseCues.length === 0 && cand.viCues.length > 0) {
-        rawVietnameseCues = cand.viCues;
-      }
-      if (cand.enCues.length > 0 && (rawEnglishCues.length === 0 || (cand.enIsManual && !rawEnglishIsManual))) {
-        rawEnglishCues = cand.enCues;
-        rawEnglishIsManual = cand.enIsManual;
-      }
-    }
-    if (!ytDurationSec && fallbackDuration) {
-      ytDurationSec = fallbackDuration;
-    }
 
-    // Return verified curated audio-synced opening cues immediately when available
-    if (curatedMatch && curatedMatch.transcriptSource === 'ai-audio-transcript' && curatedMatch.cues.length > 0) {
-      const verifiedPayload = {
-        youtubeId,
-        title: curatedMatch.titleEn || title,
-        titleEn: curatedMatch.titleEn || title,
-        titleVi: curatedMatch.titleVi || title,
-        author: oembedMeta?.author || author,
-        thumbnailUrl,
-        durationSec: ytDurationSec || curatedMatch.durationSec,
-        hasCaptions: true,
-        source: 'ai-audio-transcript',
-        transcribedUntilSec: curatedMatch.transcribedUntilSec ?? curatedMatch.cues[curatedMatch.cues.length - 1]?.endSec ?? 60,
-        hasMoreChunks: Boolean(curatedMatch.hasMoreChunks),
-        cues: curatedMatch.cues,
-      };
-      setBoundedYoutubeImportCache(youtubeId, verifiedPayload);
-      res.json(verifiedPayload);
-      return;
+    // Only scrape search HTML for duration if caption tracks yielded nothing and duration is missing
+    if (rawEnglishCues.length === 0 && !ytDurationSec) {
+      try {
+        const sRes = await fetch(
+          `https://www.youtube.com/results?search_query=${encodeURIComponent(youtubeId)}&hl=en&gl=US`,
+          {
+            signal: AbortSignal.timeout(1400),
+            headers: {
+              'User-Agent':
+                'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+            },
+          },
+        );
+        if (sRes.ok) {
+          const html = await sRes.text();
+          const vidIdx = html.indexOf(`"videoId":"${youtubeId}"`);
+          if (vidIdx >= 0) {
+            const slice = html.slice(vidIdx, vidIdx + 2800);
+            const durMatch = /"simpleText":"(\d{1,2}:\d{2}(?::\d{2})?)"/.exec(slice);
+            if (durMatch?.[1]) {
+              const parts = durMatch[1].split(':').map(Number);
+              if (!parts.some((n) => !Number.isFinite(n))) {
+                ytDurationSec =
+                  parts.length === 2
+                    ? parts[0] * 60 + parts[1]
+                    : parts.length === 3
+                      ? parts[0] * 3600 + parts[1] * 60 + parts[2]
+                      : undefined;
+              }
+            }
+          }
+        }
+      } catch {
+        // Ignore duration lookup errors
+      }
     }
 
     // Return curated >= 12 cues when YouTube itself yielded nothing
@@ -2296,11 +2672,10 @@ async function startServer() {
         cues: curatedMatch.cues,
       };
       setBoundedYoutubeImportCache(youtubeId, curatedPayload);
-      res.json(curatedPayload);
-      return;
+      return curatedPayload;
     }
 
-    // 3. Verified Synced Lyrics fallback (LRCLIB) strictly for matching STUDIO recordings (parallel, 1.0s budget)
+    // 3. Verified Synced Lyrics fallback (LRCLIB) strictly for matching STUDIO recordings (parallel, 1.5s budget)
     const ai = getGeminiClient();
     let captionSource: 'youtube-captions' | 'synced-lyrics' = 'youtube-captions';
     const isLiveOrEditedMusic =
@@ -2320,7 +2695,7 @@ async function startServer() {
             try {
               const lrcRes = await fetch(
                 `https://lrclib.net/api/search?q=${encodeURIComponent(songQuery)}`,
-                { signal: AbortSignal.timeout(1000) },
+                { signal: AbortSignal.timeout(1500) },
               );
               if (!lrcRes.ok) return [] as LrclibTrackCandidate[];
               return (await lrcRes.json()) as LrclibTrackCandidate[];
@@ -2347,7 +2722,7 @@ async function startServer() {
     // 4. Native Gemini YouTube multimodal audio transcription (exact vocal onset + speaker attribution)
     if (rawEnglishCues.length === 0 && ai) {
       try {
-        const initialSpanSec = fastStart ? 45 : 120;
+        const initialSpanSec = fastStart ? 35 : 120;
         let chunkWindow = buildVideoChunkWindow(0, initialSpanSec, ytDurationSec);
         let aiCues = await transcribeYoutubeChunkWithGemini(
           ai,
@@ -2358,13 +2733,13 @@ async function startServer() {
           { fastMode: fastStart },
         );
 
-        // If a song/video has a silent/instrumental intro, probe 40..100s once before returning empty
+        // If a song/video has a silent/instrumental intro, probe 35..95s once before returning empty
         if (
           fastStart &&
           aiCues.length < 2 &&
-          (typeof ytDurationSec !== 'number' || ytDurationSec > 48)
+          (typeof ytDurationSec !== 'number' || ytDurationSec > 42)
         ) {
-          chunkWindow = buildVideoChunkWindow(40, 100, ytDurationSec);
+          chunkWindow = buildVideoChunkWindow(35, 95, ytDurationSec);
           aiCues = await transcribeYoutubeChunkWithGemini(
             ai,
             youtubeId,
@@ -2404,8 +2779,7 @@ async function startServer() {
             cues: aiCues,
           };
           setBoundedYoutubeImportCache(youtubeId, aiPayload);
-          res.json(aiPayload);
-          return;
+          return aiPayload;
         }
       } catch (ytAiErr) {
         console.warn(
@@ -2442,14 +2816,13 @@ async function startServer() {
           cues: tedTalk.cues,
         };
         setBoundedYoutubeImportCache(youtubeId, tedPayload);
-        res.json(tedPayload);
-        return;
+        return tedPayload;
       }
     }
 
     // NEVER hallucinate subtitles from title text when real audio/captions are unavailable
-    if (rawEnglishCues.length === 0) {
-      res.json({
+    if (rawEnglishCues.length === 0 && rawVietnameseCues.length === 0) {
+      return {
         youtubeId,
         title,
         titleEn: title,
@@ -2460,14 +2833,115 @@ async function startServer() {
         hasCaptions: false,
         code: 'NO_PUBLIC_CAPTIONS',
         messageVi:
-          'Đoạn mở đầu chưa có lời thoại tiếng Anh rõ ràng (có thể là nhạc nền). Tua đến đoạn có người nói rồi bấm "Tạo phụ đề tự động".',
+          'Đoạn mở đầu chưa có lời thoại rõ ràng (có thể là nhạc nền). Tua đến đoạn có người nói rồi bấm "Tạo phụ đề AI".',
         cues: [],
-      });
-      return;
+      };
     }
 
-    // Pair with official Vietnamese YouTube track if available, otherwise batch-translate via Gemini Flash Lite
+    // Handle Vietnamese-only captions / Vietnamese LRCLIB lyrics by keeping original Vietnamese in `vi`
+    // and translating `vi -> en` so bilingual EN + VI subtitles ALWAYS contain both languages!
+    const treatSourceAsVietnamese =
+      (rawEnglishCues.length === 0 && rawVietnameseCues.length > 0) ||
+      (rawEnglishCues.length > 0 && isLikelyVietnameseCueSet(rawEnglishCues));
+
+    if (treatSourceAsVietnamese) {
+      const viSourceCues = rawEnglishCues.length > 0 ? rawEnglishCues : rawVietnameseCues;
+      const viTexts = viSourceCues.map((c) => c.en.trim());
+      let translatedEn: string[] = viTexts.map(
+        (line) => subtitleLineTranslationCache.get(`vi2en::${line.toLowerCase()}`) || '',
+      );
+      let needsEnTranslation = translatedEn.some((e) => !e);
+
+      if (needsEnTranslation && !fastStart && ai) {
+        try {
+          const linesToTranslate = viTexts.slice(0, 300);
+          const chunkSize = 25;
+          await Promise.all(
+            Array.from({ length: Math.ceil(linesToTranslate.length / chunkSize) }, async (_, ci) => {
+              const startIdx = ci * chunkSize;
+              const chunk = linesToTranslate.slice(startIdx, startIdx + chunkSize);
+              const missingInChunk = chunk
+                .map((line, localIdx) => ({ line, globalIdx: startIdx + localIdx }))
+                .filter((item) => item.line && !translatedEn[item.globalIdx]);
+              if (missingInChunk.length === 0) return;
+
+              const numbered = missingInChunk.map((item, idx) => `${idx + 1}. ${item.line}`).join('\n');
+              const trRes = await Promise.race([
+                generateWithResilience(
+                  ai,
+                  ['gemini-3.5-flash-lite', 'gemini-helium'],
+                  (model) => ({
+                    model,
+                    contents: `Translate each numbered Vietnamese subtitle/lyric line below into natural, concise English for a Vietnamese learner of English. Return JSON with key "translations" (array of strings, exact length ${missingInChunk.length}):\n${numbered}`,
+                    config: {
+                      systemInstruction:
+                        'Translate each Vietnamese subtitle line into natural English. Never return Vietnamese. Return JSON with key "translations".',
+                      responseMimeType: 'application/json',
+                      responseSchema: {
+                        type: Type.OBJECT,
+                        properties: {
+                          translations: { type: Type.ARRAY, items: { type: Type.STRING } },
+                        },
+                        required: ['translations'],
+                      },
+                    },
+                  }),
+                ),
+                new Promise<null>((resolve) => setTimeout(() => resolve(null), 18000)),
+              ]);
+              if (trRes && 'text' in trRes) {
+                const parsedTr = parseJsonClean<{ translations?: string[] }>(trRes.text);
+                if (Array.isArray(parsedTr.translations)) {
+                  missingInChunk.forEach((item, idx) => {
+                    const tr = String(parsedTr.translations?.[idx] || '').trim();
+                    if (tr) {
+                      translatedEn[item.globalIdx] = tr;
+                      setBoundedSubtitleTranslation(`vi2en::${item.line}`, tr);
+                    }
+                  });
+                }
+              }
+            }),
+          );
+          needsEnTranslation = translatedEn.some((e) => !e);
+        } catch (err) {
+          console.warn(
+            '/api/youtube-import vi->en translation failed:',
+            err instanceof Error ? err.message : err,
+          );
+        }
+      }
+
+      const viOriginCues = viSourceCues.map((c, idx) => ({
+        id: `yt-${youtubeId}-${idx + 1}`,
+        startSec: c.startSec,
+        endSec: c.endSec,
+        en: (translatedEn[idx] || '').trim(),
+        vi: c.en.trim(),
+      }));
+      const viPayload = {
+        youtubeId,
+        title: curatedMatch?.titleEn || title,
+        titleEn: curatedMatch?.titleEn || title,
+        titleVi: curatedMatch?.titleVi || title,
+        author,
+        thumbnailUrl,
+        durationSec: ytDurationSec,
+        hasCaptions: true,
+        source: captionSource,
+        originalLang: 'vi',
+        hasMoreChunks: false,
+        needsTranslation: needsEnTranslation,
+        cues: viOriginCues,
+      };
+      setBoundedYoutubeImportCache(youtubeId, viPayload);
+      return viPayload;
+    }
+
+    // Fast-path: pair official Vietnamese track or cached line translations IMMEDIATELY (<5ms).
+    // When fastStart=true, NEVER block returning English subtitles for 14s waiting on Gemini!
     let translatedVi: string[] = [];
+    let needsTranslation = false;
     if (rawVietnameseCues.length > 0) {
       translatedVi = rawEnglishCues.map((c) =>
         rawVietnameseCues
@@ -2476,55 +2950,69 @@ async function startServer() {
           .join(' ')
           .trim(),
       );
-    } else if (ai) {
-      try {
-        const linesToTranslate = rawEnglishCues.slice(0, 300);
-        const chunkSize = 60;
-        const chunkResults = await Promise.all(
-          Array.from({ length: Math.ceil(linesToTranslate.length / chunkSize) }, async (_, ci) => {
-            const chunk = linesToTranslate.slice(ci * chunkSize, (ci + 1) * chunkSize);
-            const numbered = chunk.map((c, idx) => `${idx + 1}. ${c.en}`).join('\n');
-            const trRes = await Promise.race([
-              ai.models.generateContent({
-                model: 'gemini-3.1-flash-lite',
-                contents: `Translate each numbered subtitle line below into natural Vietnamese for a learner. Return JSON with key "translations" (array of strings, exact length ${chunk.length}):\n${numbered}`,
-                config: {
-                  systemInstruction:
-                    'Translate subtitle lines into natural Vietnamese. Return JSON with key "translations".',
-                  responseMimeType: 'application/json',
-                  responseSchema: {
-                    type: Type.OBJECT,
-                    properties: {
-                      translations: { type: Type.ARRAY, items: { type: Type.STRING } },
+    } else {
+      translatedVi = rawEnglishCues.map(
+        (c) => subtitleLineTranslationCache.get(c.en.trim().toLowerCase()) || '',
+      );
+      needsTranslation = translatedVi.some((v) => !v);
+      if (needsTranslation && !fastStart && ai) {
+        try {
+          const linesToTranslate = rawEnglishCues.slice(0, 300);
+          const chunkSize = 60;
+          const chunkResults = await Promise.all(
+            Array.from({ length: Math.ceil(linesToTranslate.length / chunkSize) }, async (_, ci) => {
+              const chunk = linesToTranslate.slice(ci * chunkSize, (ci + 1) * chunkSize);
+              const numbered = chunk.map((c, idx) => `${idx + 1}. ${c.en}`).join('\n');
+              const trRes = await Promise.race([
+                ai.models.generateContent({
+                  model: 'gemini-3.5-flash-lite',
+                  contents: `Translate each numbered subtitle line below into natural Vietnamese for a learner. Return JSON with key "translations" (array of strings, exact length ${chunk.length}):\n${numbered}`,
+                  config: {
+                    systemInstruction:
+                      'Translate subtitle lines into natural Vietnamese. Return JSON with key "translations".',
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                      type: Type.OBJECT,
+                      properties: {
+                        translations: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      },
+                      required: ['translations'],
                     },
-                    required: ['translations'],
                   },
-                },
-              }),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 14000)),
-            ]);
-            if (trRes && 'text' in trRes) {
-              const parsedTr = parseJsonClean<{ translations?: string[] }>(trRes.text);
-              if (Array.isArray(parsedTr.translations)) {
-                return parsedTr.translations;
+                }),
+                new Promise<null>((resolve) => setTimeout(() => resolve(null), 9000)),
+              ]);
+              if (trRes && 'text' in trRes) {
+                const parsedTr = parseJsonClean<{ translations?: string[] }>(trRes.text);
+                if (Array.isArray(parsedTr.translations)) {
+                  parsedTr.translations.forEach((tr, idx) => {
+                    if (chunk[idx]?.en && tr) {
+                      setBoundedSubtitleTranslation(chunk[idx].en, String(tr));
+                    }
+                  });
+                  return parsedTr.translations;
+                }
               }
-            }
-            return chunk.map(() => '');
-          }),
-        );
-        translatedVi = chunkResults.flat();
-      } catch {
-        translatedVi = [];
+              return chunk.map(() => '');
+            }),
+          );
+          translatedVi = chunkResults.flat();
+          needsTranslation = translatedVi.some((v) => !v);
+        } catch {
+          // Keep whatever cached lines existed
+        }
       }
     }
 
-    const cues = rawEnglishCues.map((c, idx) => ({
-      id: `yt-${youtubeId}-${idx + 1}`,
-      startSec: c.startSec,
-      endSec: c.endSec,
-      en: c.en,
-      vi: (translatedVi[idx] || '').trim(),
-    }));
+    const cues = normalizeBilingualCues(
+      rawEnglishCues.map((c, idx) => ({
+        id: `yt-${youtubeId}-${idx + 1}`,
+        startSec: c.startSec,
+        endSec: c.endSec,
+        en: c.en,
+        vi: (translatedVi[idx] || '').trim(),
+      })),
+    ).cues;
 
     const finalPayload = {
       youtubeId,
@@ -2536,11 +3024,28 @@ async function startServer() {
       durationSec: ytDurationSec,
       hasCaptions: true,
       source: captionSource,
+      originalLang: 'en',
       hasMoreChunks: false,
+      needsTranslation: needsTranslation || cues.some((c) => !c.en || !c.vi),
       cues,
     };
     setBoundedYoutubeImportCache(youtubeId, finalPayload);
-    res.json(finalPayload);
+    return finalPayload;
+    };
+
+    const taskPromise = computeImportPayload().finally(() => {
+      inFlightYoutubeImports.delete(dedupeKey);
+    });
+    inFlightYoutubeImports.set(dedupeKey, taskPromise);
+    try {
+      const payload = await taskPromise;
+      res.json(payload);
+    } catch {
+      res.status(502).json({
+        code: 'YT_IMPORT_FAILED',
+        message: 'Không thể nạp phụ đề YouTube lúc này. Thử lại sau nhé.',
+      });
+    }
   });
 
   function formatMmSsParam(totalSec: number): string {
@@ -2580,20 +3085,22 @@ async function startServer() {
           },
           {
             text: `Listen carefully to the ENTIRE audio stream and watch who is speaking in this segment from ${formatMmSsParam(startSec)} through ${formatMmSsParam(endSec)} (title: "${title.slice(0, 120)}").
-Transcribe EVERY spoken or sung English line verbatim across the full ${Math.round(windowSpan)}-second span from ${formatMmSsParam(startSec)} all the way to ${formatMmSsParam(endSec)}. Do NOT stop early.
+Transcribe EVERY spoken or sung line verbatim across the full ${Math.round(windowSpan)}-second span from ${formatMmSsParam(startSec)} all the way to ${formatMmSsParam(endSec)}. Do NOT stop early.
+LANGUAGE RULE (CRITICAL):
+- If the audio is in English: put the verbatim English line in "en" and its natural Vietnamese translation in "vi".
+- If the audio is in Vietnamese (or another non-English language): put the verbatim original spoken/sung Vietnamese text in "vi" and a natural, accurate English translation in "en". NEVER put Vietnamese text in "en" and NEVER leave either "en" or "vi" blank.
 Split into natural single-breath subtitle cues (4-14 words per cue) and ALWAYS identify the true speaker/character name in "speaker" (e.g. character name, host/speaker name, or "Speaker A" / "Speaker B" when multiple voices appear — never mix lines from two speakers into one cue).
 CRITICAL TIMING RULE: Set "startTime" to the EXACT tenth of a second ("MM:SS.d") when the first audible syllable of that line starts (do NOT shift early or subtract any offset), and "endTime" to when that line finishes. Timestamps must be strictly increasing and NON-OVERLAPPING between ${formatMmSsParam(startSec)} and ${formatMmSsParam(endSec)}.
-Translate each line into natural, concise Vietnamese.
 If there is genuinely no audible speech/singing anywhere in the window, return {"cues": []}. NEVER invent lines from the title.`,
           },
         ],
       },
       config: {
-        ...(model === 'gemini-4-hydrogen'
+        ...(model === 'gemini-helium'
           ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
           : {}),
         systemInstruction:
-          'You are a precision verbatim audio transcriber and bilingual English-Vietnamese subtitle editor. Align timestamps strictly to exact vocal onset/offset within 0.1s precision, attribute every cue accurately to the speaking character/person, and never stop early. Return strict JSON.',
+          'You are a precision verbatim audio transcriber and bilingual English-Vietnamese subtitle editor. Always populate "en" with natural ENGLISH and "vi" with natural VIETNAMESE regardless of whether the speaker uses English or Vietnamese. Align timestamps strictly to exact vocal onset/offset within 0.1s precision, attribute every cue accurately to the speaking character/person, and never stop early. Return strict JSON.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -2618,8 +3125,8 @@ If there is genuinely no audible speech/singing anywhere in the window, return {
       },
     });
 
-    const modelOrder = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'];
-    const timeoutMs = fastMode ? 18000 : 32000;
+    const modelOrder = ['gemini-3.5-flash-lite', 'gemini-helium'];
+    const timeoutMs = fastMode ? 12000 : 25000;
 
     const primaryRes = await Promise.race([
       generateWithResilience(ai, modelOrder, buildRequest),
@@ -2646,7 +3153,7 @@ If there is genuinely no audible speech/singing anywhere in the window, return {
     if (looksTruncatedEarly) {
       try {
         const retryRes = await Promise.race([
-          ai.models.generateContent(buildRequest('gemini-3.1-flash-lite')),
+          ai.models.generateContent(buildRequest('gemini-3.5-flash-lite')),
           new Promise<null>((resolve) => setTimeout(() => resolve(null), 20000)),
         ]);
         if (retryRes && 'text' in retryRes) {
@@ -2776,7 +3283,7 @@ If there is genuinely no audible speech/singing anywhere in the window, return {
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Target sentence: "${targetSentence}"
@@ -2790,7 +3297,7 @@ Analyze like ELSA Speak for a Vietnamese learner of English and return JSON:
 5. focusWords: Up to 3 key words from targetSentence with fields { word, ipa, issueVi }.
 6. naturalAlternative: A smooth everyday native phrasing or the target sentence cleanly punctuated.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -2865,7 +3372,7 @@ Analyze like ELSA Speak for a Vietnamese learner of English and return JSON:
     }
   });
 
-  // Batch translate user-pasted English subtitle lines into Vietnamese
+  // Batch translate subtitle lines bidirectionally (EN -> VI or VI -> EN)
   app.post('/api/translate-cues', async (req, res) => {
     const rawLines = Array.isArray(req.body?.lines)
       ? (req.body.lines as unknown[])
@@ -2875,30 +3382,56 @@ Analyze like ELSA Speak for a Vietnamese learner of English and return JSON:
       : [];
 
     if (rawLines.length === 0) {
-      res.status(400).json({ code: 'BAD_INPUT', message: 'Không có dòng phụ đề tiếng Anh để dịch.' });
+      res.status(400).json({ code: 'BAD_INPUT', message: 'Không có dòng phụ đề để dịch.' });
       return;
     }
+
+    const reqDirection =
+      req.body?.direction === 'vi-to-en' || req.body?.direction === 'en-to-vi'
+        ? req.body.direction
+        : detectSubtitleDirection(rawLines);
+    const cachePrefix = reqDirection === 'vi-to-en' ? 'vi2en::' : '';
 
     const ai = getGeminiClient();
     if (!ai) {
       res.status(503).json({
         code: 'AI_KEY_MISSING',
-        message: 'Chưa cấu hình khóa Gemini API để dịch tự động. Bạn vẫn có thể học phụ đề tiếng Anh & tra từ 1 chạm ngay.',
+        message: 'Chưa cấu hình khóa Gemini API để dịch tự động. Bạn vẫn có thể học phụ đề & tra từ 1 chạm ngay.',
       });
       return;
     }
 
+    const cachedResults = rawLines.map(
+      (line) => subtitleLineTranslationCache.get(`${cachePrefix}${line.toLowerCase()}`) || '',
+    );
+    const missingEntries = rawLines
+      .map((line, idx) => ({ line, idx }))
+      .filter((entry) => !cachedResults[entry.idx]);
+
+    if (missingEntries.length === 0) {
+      res.json({ translations: cachedResults, direction: reqDirection, cached: true });
+      return;
+    }
+
     try {
-      const numbered = rawLines.map((line, idx) => `${idx + 1}. ${line}`).join('\n');
+      const numbered = missingEntries.map((entry, i) => `${i + 1}. ${entry.line}`).join('\n');
+      const prompt =
+        reqDirection === 'vi-to-en'
+          ? `Translate each numbered Vietnamese subtitle/lyric line below into natural, concise English for a Vietnamese learner of English. Return JSON with key "translations" (array of strings, exact length ${missingEntries.length}):\n${numbered}`
+          : `Translate each numbered subtitle line below into natural, concise Vietnamese for an English learner. Keep exact length (${missingEntries.length}):\n${numbered}`;
+      const sysInst =
+        reqDirection === 'vi-to-en'
+          ? 'Translate each Vietnamese subtitle line into natural English. Never return Vietnamese. Return JSON with key "translations" (array of strings).'
+          : 'Translate each English or foreign-language subtitle line into natural Vietnamese. Return JSON with key "translations" (array of strings).';
+
       const trRes = await generateWithResilience(
         ai,
-        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
-          contents: `Translate each numbered English subtitle line below into natural, concise Vietnamese for an English learner. Keep exact length (${rawLines.length}):\n${numbered}`,
+          contents: prompt,
           config: {
-            systemInstruction:
-              'Translate each English subtitle line into natural Vietnamese. Return JSON with key "translations" (array of strings).',
+            systemInstruction: sysInst,
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -2911,14 +3444,360 @@ Analyze like ELSA Speak for a Vietnamese learner of English and return JSON:
         }),
       );
       const parsedTr = parseJsonClean<{ translations?: string[] }>(trRes.text);
-      const translations = Array.isArray(parsedTr.translations)
+      const incoming = Array.isArray(parsedTr.translations)
         ? parsedTr.translations.map((t) => String(t || '').trim())
         : [];
-      res.json({ translations });
+      const translations = [...cachedResults];
+      missingEntries.forEach((entry, i) => {
+        const translated = incoming[i] || '';
+        if (translated) {
+          translations[entry.idx] = translated;
+          setBoundedSubtitleTranslation(`${cachePrefix}${entry.line}`, translated);
+        }
+      });
+      res.json({ translations, direction: reqDirection });
     } catch (error) {
       const classified = classifyGeminiError(
         error,
         'Không thể dịch phụ đề lúc này. Vui lòng thử lại sau.',
+      );
+      res.status(classified.status).json({
+        code: classified.code,
+        message: classified.message,
+      });
+    }
+  });
+
+  // Ecosystem v5.0: Inline bilingual webpage paragraph translator
+  app.post('/api/translate-inline', async (req, res) => {
+    const rawParagraphs = Array.isArray(req.body?.paragraphs)
+      ? (req.body.paragraphs as unknown[])
+          .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+          .slice(0, 16)
+          .map((p) => p.trim().slice(0, 700))
+      : [];
+
+    if (rawParagraphs.length === 0) {
+      res.status(400).json({ code: 'BAD_INPUT', message: 'Không có đoạn văn bản để dịch song ngữ.' });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        code: 'AI_KEY_MISSING',
+        message: 'Chưa cấu hình khóa Gemini API để dịch song ngữ.',
+      });
+      return;
+    }
+
+    const cachedResults = rawParagraphs.map(
+      (p) => subtitleLineTranslationCache.get(p.toLowerCase()) || '',
+    );
+    const missing = rawParagraphs
+      .map((p, idx) => ({ p, idx }))
+      .filter((entry) => !cachedResults[entry.idx]);
+
+    if (missing.length === 0) {
+      res.json({ translations: cachedResults, cached: true });
+      return;
+    }
+
+    try {
+      const numbered = missing.map((entry, i) => `[${i + 1}] ${entry.p}`).join('\n\n');
+      const trRes = await generateWithResilience(
+        ai,
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
+        (model) => ({
+          model,
+          contents: `Translate each numbered English paragraph into natural, accurate Vietnamese for a Vietnamese learner. Keep the exact array length (${missing.length}):\n\n${numbered}`,
+          config: {
+            systemInstruction:
+              'Translate each numbered English paragraph faithfully into natural Vietnamese. Return JSON with key "translations" (array of strings matching the exact count).',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                translations: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['translations'],
+            },
+          },
+        }),
+      );
+      const parsed = parseJsonClean<{ translations?: string[] }>(trRes.text);
+      const incoming = Array.isArray(parsed.translations)
+        ? parsed.translations.map((t) => String(t || '').trim())
+        : [];
+      const translations = [...cachedResults];
+      missing.forEach((entry, i) => {
+        const vi = incoming[i] || '';
+        if (vi) {
+          translations[entry.idx] = vi;
+          setBoundedSubtitleTranslation(entry.p, vi);
+        }
+      });
+      res.json({ translations });
+    } catch (error) {
+      const classified = classifyGeminiError(
+        error,
+        'Không thể dịch song ngữ lúc này. Vui lòng thử lại sau.',
+      );
+      res.status(classified.status).json({
+        code: classified.code,
+        message: classified.message,
+      });
+    }
+  });
+
+  // Ecosystem v5.0: 1-Click AI Page / Article / Transcript Summarizer & Key Vocab Extractor
+  app.post('/api/summarize-page', async (req, res) => {
+    const title =
+      typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : '';
+    const text =
+      typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 7500) : '';
+    if (text.length < 40) {
+      res.status(400).json({
+        code: 'BAD_INPUT',
+        message: 'Nội dung trang quá ngắn để tóm tắt AI (cần tối thiểu 40 ký tự).',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        code: 'AI_KEY_MISSING',
+        message: 'Chưa cấu hình khóa Gemini API để tóm tắt AI.',
+      });
+      return;
+    }
+
+    try {
+      const response = await generateWithResilience(
+        ai,
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
+        (model) => ({
+          model,
+          contents: `Analyze this English article/page/transcript for a Vietnamese English learner.\nTitle: ${title || 'Untitled'}\nContent:\n${text}\n\nProvide:\n1. A concise 2-3 sentence summary in natural Vietnamese (summaryVi).\n2. 3-5 short key takeaway bullet points in Vietnamese (keyPointsVi).\n3. 5-8 high-value English words or phrases from the text with IPA, partOfSpeech, Vietnamese meaning, CEFR level, and a short example sentence EN/VI (keyVocab).`,
+          config: {
+            systemInstruction:
+              'You are Hualolend eJOY AI reading assistant. Summarize accurately in Vietnamese and pick genuinely useful vocabulary from the provided text. Respond strictly in JSON matching the schema.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                summaryVi: { type: Type.STRING },
+                keyPointsVi: { type: Type.ARRAY, items: { type: Type.STRING } },
+                keyVocab: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      word: { type: Type.STRING },
+                      phonetic: { type: Type.STRING },
+                      partOfSpeech: { type: Type.STRING },
+                      meaningVi: { type: Type.STRING },
+                      level: { type: Type.STRING },
+                      exampleEn: { type: Type.STRING },
+                      exampleVi: { type: Type.STRING },
+                    },
+                    required: ['word', 'phonetic', 'meaningVi', 'level'],
+                  },
+                },
+              },
+              required: ['summaryVi', 'keyPointsVi', 'keyVocab'],
+            },
+          },
+        }),
+      );
+
+      const parsed = parseJsonClean<{
+        summaryVi?: string;
+        keyPointsVi?: string[];
+        keyVocab?: Array<{
+          word?: string;
+          phonetic?: string;
+          partOfSpeech?: string;
+          meaningVi?: string;
+          level?: string;
+          exampleEn?: string;
+          exampleVi?: string;
+        }>;
+      }>(response.text);
+
+      res.json({
+        summaryVi: String(parsed.summaryVi || '').trim().slice(0, 700),
+        keyPointsVi: Array.isArray(parsed.keyPointsVi)
+          ? parsed.keyPointsVi.slice(0, 5).map((k) => String(k || '').trim().slice(0, 220)).filter(Boolean)
+          : [],
+        keyVocab: Array.isArray(parsed.keyVocab)
+          ? parsed.keyVocab.slice(0, 8).map((v) => ({
+              word: String(v.word || '').trim().slice(0, 80),
+              phonetic: String(v.phonetic || '').trim().slice(0, 80),
+              partOfSpeech: String(v.partOfSpeech || '').trim().slice(0, 40),
+              meaningVi: String(v.meaningVi || '').trim().slice(0, 180),
+              level: String(v.level || 'B1').trim().slice(0, 8),
+              exampleEn: String(v.exampleEn || '').trim().slice(0, 260),
+              exampleVi: String(v.exampleVi || '').trim().slice(0, 260),
+            })).filter((v) => v.word && v.meaningVi)
+          : [],
+      });
+    } catch (error) {
+      const classified = classifyGeminiError(
+        error,
+        'Không thể tóm tắt trang lúc này. Vui lòng thử lại sau.',
+      );
+      res.status(classified.status).json({
+        code: classified.code,
+        message: classified.message,
+      });
+    }
+  });
+
+  // Ecosystem v5.0: Bilingual PDF & Document Study Extractor
+  app.post('/api/pdf-extract', async (req, res) => {
+    const fileName =
+      typeof req.body?.fileName === 'string'
+        ? req.body.fileName.replace(/[\u0000-\u001f]/g, '').trim().slice(0, 120)
+        : 'document.pdf';
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim().slice(0, 12000) : '';
+    const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl.trim() : '';
+
+    const pdfMatch = dataUrl
+      ? /^data:application\/pdf;base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl)
+      : null;
+
+    if (!pdfMatch && rawText.length < 30) {
+      res.status(400).json({
+        code: 'BAD_PDF',
+        message: 'Hãy tải lên tệp PDF hợp lệ (<= 2.5 MB) hoặc dán đoạn văn bản tiếng Anh (>= 30 ký tự).',
+      });
+      return;
+    }
+
+    if (pdfMatch && pdfMatch[1].length > 3_500_000) {
+      res.status(413).json({
+        code: 'PDF_TOO_LARGE',
+        message: 'Tệp PDF vượt quá giới hạn 2.5 MB. Hãy chọn tài liệu ngắn hơn để xử lý nhanh.',
+      });
+      return;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        code: 'AI_KEY_MISSING',
+        message: 'Chưa cấu hình khóa Gemini API để trích xuất PDF song ngữ.',
+      });
+      return;
+    }
+
+    try {
+      const promptText = `Extract and organize this English document ("${fileName}") for a Vietnamese English learner.\nReturn JSON with:\n- titleEn: concise English title\n- summaryVi: 2-3 sentence summary in natural Vietnamese\n- paragraphs: up to 12 clean English paragraphs (en) paired with natural Vietnamese translations (vi)\n- keyVocab: up to 8 high-value words/phrases with word, phonetic (IPA), partOfSpeech, meaningVi, level (CEFR), exampleEn, exampleVi.`;
+
+      const contents = pdfMatch
+        ? [
+            { inlineData: { mimeType: 'application/pdf', data: pdfMatch[1] } },
+            promptText,
+          ]
+        : `${promptText}\n\nDocument text:\n${rawText}`;
+
+      const response = await generateWithResilience(
+        ai,
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
+        (model) => ({
+          model,
+          contents,
+          config: {
+            systemInstruction:
+              'You are Hualolend bilingual PDF study assistant. Extract real text faithfully from the document and translate each paragraph naturally into Vietnamese. Do not invent paragraphs absent from the document. Return strict JSON matching the schema.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                titleEn: { type: Type.STRING },
+                summaryVi: { type: Type.STRING },
+                paragraphs: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      en: { type: Type.STRING },
+                      vi: { type: Type.STRING },
+                    },
+                    required: ['en', 'vi'],
+                  },
+                },
+                keyVocab: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      word: { type: Type.STRING },
+                      phonetic: { type: Type.STRING },
+                      partOfSpeech: { type: Type.STRING },
+                      meaningVi: { type: Type.STRING },
+                      level: { type: Type.STRING },
+                      exampleEn: { type: Type.STRING },
+                      exampleVi: { type: Type.STRING },
+                    },
+                    required: ['word', 'phonetic', 'meaningVi', 'level'],
+                  },
+                },
+              },
+              required: ['titleEn', 'summaryVi', 'paragraphs', 'keyVocab'],
+            },
+          },
+        }),
+      );
+
+      const parsed = parseJsonClean<{
+        titleEn?: string;
+        summaryVi?: string;
+        paragraphs?: Array<{ en?: string; vi?: string }>;
+        keyVocab?: Array<{
+          word?: string;
+          phonetic?: string;
+          partOfSpeech?: string;
+          meaningVi?: string;
+          level?: string;
+          exampleEn?: string;
+          exampleVi?: string;
+        }>;
+      }>(response.text);
+
+      res.json({
+        titleEn: String(parsed.titleEn || fileName.replace(/\.pdf$/i, '')).trim().slice(0, 180),
+        summaryVi: String(parsed.summaryVi || '').trim().slice(0, 800),
+        paragraphs: Array.isArray(parsed.paragraphs)
+          ? parsed.paragraphs
+              .slice(0, 12)
+              .map((p) => ({
+                en: String(p.en || '').trim().slice(0, 900),
+                vi: String(p.vi || '').trim().slice(0, 1100),
+              }))
+              .filter((p) => p.en.length > 0)
+          : [],
+        keyVocab: Array.isArray(parsed.keyVocab)
+          ? parsed.keyVocab
+              .slice(0, 8)
+              .map((v) => ({
+                word: String(v.word || '').trim().slice(0, 80),
+                phonetic: String(v.phonetic || '').trim().slice(0, 80),
+                partOfSpeech: String(v.partOfSpeech || '').trim().slice(0, 40),
+                meaningVi: String(v.meaningVi || '').trim().slice(0, 180),
+                level: String(v.level || 'B1').trim().slice(0, 8),
+                exampleEn: String(v.exampleEn || '').trim().slice(0, 260),
+                exampleVi: String(v.exampleVi || '').trim().slice(0, 260),
+              }))
+              .filter((v) => v.word && v.meaningVi)
+          : [],
+      });
+    } catch (error) {
+      const classified = classifyGeminiError(
+        error,
+        'Không thể trích xuất tệp PDF lúc này. Hãy thử tệp nhỏ hơn hoặc dán văn bản trực tiếp.',
       );
       res.status(classified.status).json({
         code: classified.code,
@@ -2963,7 +3842,7 @@ Analyze like ELSA Speak for a Vietnamese learner of English and return JSON:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Scenario: ${scenarioTitle}. You play "${aiRoleName}".
@@ -2979,7 +3858,7 @@ Respond strictly in JSON:
 4. naturalAlternative: How a native English speaker might phrase the learner's message smoothly.
 5. suggestedReplies: Array of 2 short sample English replies the learner could say next.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -3116,12 +3995,12 @@ Respond strictly in JSON:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: promptText,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -3232,7 +4111,7 @@ Respond strictly in JSON:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: {
@@ -3253,11 +4132,11 @@ Respond strictly in JSON:
             ],
           },
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
-              'You are LinguaLens OCR & English study assistant. Transcribe visible English text accurately without inventing words not in the image, and respond strictly in JSON.',
+              'You are LinguaDex OCR & English study assistant. Transcribe visible English text accurately without inventing words not in the image, and respond strictly in JSON.',
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -3387,7 +4266,7 @@ Respond strictly in JSON:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Create 3 fresh, practical multiple-choice English grammar questions for a Vietnamese learner (CEFR ${level}) practicing: "${topicTitle}" (pattern: "${formulaEn}").
@@ -3398,7 +4277,7 @@ Each question must have:
 - correctIndex: integer 0-3
 - explanationVi: concise 1-sentence Vietnamese explanation of WHY the answer is right and common trap to avoid.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -3517,7 +4396,7 @@ Each question must have:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Evaluate this English roleplay session ("${scenarioTitle}") for a Vietnamese learner:
@@ -3530,7 +4409,7 @@ Return JSON scorecard:
 - nextStepsVi: 2 short actionable Vietnamese bullet strings to sound more natural next time
 - keyTakeaways: up to 3 high-value English phrases from this conversation (with phrase + concise Vietnamese meaningVi) worth saving to flashcards.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -3691,7 +4570,7 @@ Return JSON scorecard:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: {
@@ -3721,7 +4600,7 @@ Score objectively from 0 to 100 like an ELSA Speak pronunciation coach for Vietn
             ],
           },
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -3849,7 +4728,7 @@ Score objectively from 0 to 100 like an ELSA Speak pronunciation coach for Vietn
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Generate 1 fresh, practical English writing prompt for genre "${genre}" tailored for a Vietnamese learner preparing for Workplace English & IELTS:
@@ -3859,7 +4738,7 @@ Score objectively from 0 to 100 like an ELSA Speak pronunciation coach for Vietn
 - targetWordsMax: realistic recommended maximum word count
 - keyHintsVi: 3 short Vietnamese tips/structures to score high on this prompt.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -3942,7 +4821,7 @@ Score objectively from 0 to 100 like an ELSA Speak pronunciation coach for Vietn
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Grade this Vietnamese learner's English writing (${genre}):
@@ -3961,7 +4840,7 @@ Provide an accurate, constructive IELTS/Workplace writing evaluation JSON:
 - issues: up to 5 specific fixes { original, correction, reasonVi }
 - upgradedPhrases: up to 4 high-value phrases/collocations used in band75Upgrade with { phrase, ipa, meaningVi, exampleEn } suitable for flashcard review.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -4124,7 +5003,7 @@ Provide an accurate, constructive IELTS/Workplace writing evaluation JSON:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Create a balanced ${count}-question English mock exam for track "${track}" tailored to Vietnamese learners:
@@ -4141,7 +5020,7 @@ Provide an accurate, constructive IELTS/Workplace writing evaluation JSON:
   - correctIndex: integer 0-3
   - explanationVi: clear 1-2 sentence Vietnamese explanation covering why the right option works and the trap in distractors.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -4287,7 +5166,7 @@ Provide an accurate, constructive IELTS/Workplace writing evaluation JSON:
     try {
       const response = await generateWithResilience(
         ai,
-        ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'],
+        ['gemini-3.5-flash-lite', 'gemini-helium'],
         (model) => ({
           model,
           contents: `Create a practical, multi-functional LinguaDex dossier for a Vietnamese learner of English about "${word}"${
@@ -4304,7 +5183,7 @@ Return strict JSON:
 8. collocations: array of up to 4 natural everyday collocations with "${word}".
 9. synonyms: array of up to 4 useful synonyms or close expressions.`,
           config: {
-            ...(model === 'gemini-4-hydrogen'
+            ...(model === 'gemini-helium'
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
@@ -4497,7 +5376,7 @@ Return strict JSON:
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`LinguaLens server listening on http://localhost:${PORT}`);
+    console.log(`Hualolend server listening on http://localhost:${PORT}`);
   });
 }
 

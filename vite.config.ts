@@ -12,11 +12,11 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+        includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],
         manifest: {
           id: '/',
-          name: 'LinguaLens — LinguaDex & Học tiếng Anh qua đồ vật',
-          short_name: 'LinguaLens',
+          name: 'Hualolend — Học tiếng Anh qua đồ vật & Video eJOY',
+          short_name: 'Hualolend',
           description: 'Học tiếng Anh qua đồ vật quanh bạn',
           theme_color: '#2563EB',
           background_color: '#FFFFFF',
@@ -79,7 +79,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
@@ -108,6 +108,7 @@ export default defineConfig(() => {
       },
     },
     build: {
+      target: ['es2020', 'safari15'],
       rollupOptions: {
         output: {
           manualChunks(id: string) {

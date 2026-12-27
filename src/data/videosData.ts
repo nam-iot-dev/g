@@ -1445,7 +1445,7 @@ export const CURATED_VIDEOS: VideoLesson[] = [
     durationSec: 42,
     coverImageUrl: '/src/assets/images/video_ted_stage_talk_1795858561600.jpg',
     descriptionVi:
-      'Luyện nghe diễn thuyết học thuật chuẩn eJOY: từ vựng về động lực, tính nhất quán và hiệu ứng tích lũy.',
+      'Luyện nghe diễn thuyết học thuật trên Hualo Video: từ vựng về động lực, tính nhất quán và hiệu ứng tích lũy.',
     cues: [
       {
         id: 't1',

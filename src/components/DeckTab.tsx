@@ -19,6 +19,7 @@ import {
   Loader2,
   Lock,
   MessageCircle,
+  MoreHorizontal,
   Plus,
   RotateCcw,
   Search,
@@ -123,7 +124,7 @@ function DexGridCard({
   return (
     <article
       data-testid={`dex-card-${card.id}`}
-      className="studio-card rounded-2xl overflow-hidden flex flex-col justify-between transition-colors hover:border-[#2563EB]/45"
+      className="studio-card rounded-3xl shadow-xs overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-0.5 hover:shadow-md hover:border-[#2563EB]/45"
     >
       <button
         type="button"
@@ -272,7 +273,7 @@ function SwipeableDeckRow({
   return (
     <div
       data-testid={`deck-row-${card.id}`}
-      className="relative overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827]"
+      className="relative overflow-hidden rounded-2xl shadow-xs border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827]"
     >
       <div
         onPointerDown={handlePointerDown}
@@ -406,7 +407,6 @@ interface DeckTabProps {
   onHuntWithCamera?: (target: DexHuntTarget) => void;
   onRecordSpeakingPractice?: () => void;
   onGoToCapture: () => void;
-  onOpenPitchSlide?: () => void;
   onNoVoice: () => void;
   onNotifyInfo: (text: string) => void;
   selectedCardId: string | null;
@@ -438,7 +438,8 @@ export function DeckTab({
   selectedCardId,
   onSelectCardId,
 }: DeckTabProps) {
-  const [viewMode, setViewMode] = useState<DexViewMode>('dex');
+  const [viewMode, setViewMode] = useState<DexViewMode>('grid');
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [dexDiscoveryFilter, setDexDiscoveryFilter] = useState<'all' | 'discovered' | 'locked'>('all');
   const [activeDexKey, setActiveDexKey] = useState<string>('catalog-1');
   const [dexScreenTab, setDexScreenTab] = useState<'profile' | 'evolution' | 'drill'>('profile');
@@ -466,6 +467,7 @@ export function DeckTab({
   const [showCsvMenu, setShowCsvMenu] = useState(false);
   const [showAddWordForm, setShowAddWordForm] = useState(false);
   const [showWordStore, setShowWordStore] = useState(false);
+  const [showManageMenu, setShowManageMenu] = useState(false);
   const [newBookName, setNewBookName] = useState('');
 
   const [newWord, setNewWord] = useState('');
@@ -682,7 +684,7 @@ export function DeckTab({
         originalMeaningVi: resolved.meaningVi || entry.meaningVi,
         wordbookId: 'wb-camera',
         sourceType: 'lookup',
-        sourceTitle: `Mở khóa ${entry.dexCode} LinguaDex`,
+        sourceTitle: `Mở khóa ${entry.dexCode} Hualolend`,
       });
       speakEnglishWord(entry.word, speechRate, { onError: () => undefined });
     } finally {
@@ -1000,84 +1002,76 @@ export function DeckTab({
       aria-labelledby="deck-heading"
       className="min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col px-3 py-2.5 md:px-8 md:py-5 space-y-3.5 md:space-y-4"
     >
-      {/* Pokédex Optical Hardware Top Bezel + Core Controls */}
-      <header className="studio-card rounded-2xl overflow-hidden">
-        <div className="bg-[#B91C1C] dark:bg-[#991B1B] px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 text-white">
-          <div className="flex items-center gap-3 min-w-0">
+      {/* Clean Lumi Dex Collection Header */}
+      <header className="studio-card rounded-3xl overflow-visible">
+        <div className="bg-[#F7F7F5] dark:bg-[#0F172A] rounded-t-3xl px-4 py-3.5 sm:px-6 sm:py-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3.5 min-w-0">
             <button
               type="button"
               onClick={onGoToCapture}
-              title="Mở ống kính Quét Dex"
+              title="Mở Camera"
               aria-label="Mở camera Quét Dex"
-              className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-[#93C5FD] via-[#2563EB] to-[#1D4ED8] border-[2.5px] sm:border-[3px] border-white/90 shadow-md flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
+              className="w-12 h-12 rounded-2xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center shrink-0 hover:scale-105 active:scale-[0.97] transition-transform cursor-pointer"
             >
-              <Camera className="w-4 h-4 sm:w-5 sm:h-5 text-white" aria-hidden="true" />
+              <img
+                src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+                alt="Linh vật Lumi"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain scale-105 dark:hidden"
+              />
+              <img
+                src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+                alt="Linh vật Lumi"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain scale-105 hidden dark:block"
+              />
             </button>
 
-            <div className="min-w-0">
-              <div className="flex items-baseline gap-2 flex-wrap">
-                <h1
-                  id="deck-heading"
-                  className="font-display-serif text-[20px] sm:text-[24px] font-bold tracking-tight text-white whitespace-nowrap"
-                >
-                  LinguaDex
-                </h1>
-                <span className="text-[12px] sm:text-[13px] font-mono tabular-nums text-white/90 whitespace-nowrap">
-                  {unifiedDex.catalogDiscovered}/{unifiedDex.catalogTotal} mẫu · {cards.length} từ
-                </span>
-              </div>
-              <p className="text-[12px] sm:text-[13px] text-white/85 truncate">
-                {explorerRank.titleVi} · Cấp {explorerRank.levelNumber} · Thuần thục {explorerRank.masteredCount}
+            <div className="min-w-0 space-y-0.5">
+              <h1
+                id="deck-heading"
+                className="font-display-serif text-[22px] sm:text-[25px] font-bold tracking-tight text-[#0B1220] dark:text-[#F8FAFC] whitespace-nowrap"
+              >
+                Bộ sưu tập
+              </h1>
+              <p className="text-[13px] text-[#566074] dark:text-[#94A3B8] tabular-nums truncate">
+                {cards.length} từ đã lưu · {explorerRank.masteredCount} đã thuộc ({masteredPct}%)
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 relative">
+            {breakdown.total > 0 && (
+              <button
+                type="button"
+                onClick={() => onReviewWordbook(selectedWordbookId)}
+                className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-blue text-[13.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Ôn tập ({breakdown.total})</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={onGoToCapture}
-              className="min-h-[38px] sm:min-h-[40px] px-3 py-1.5 rounded-xl bg-white text-[#B91C1C] hover:bg-white/92 text-[13px] sm:text-[14px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors shadow-xs"
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl text-[13.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                breakdown.total > 0 ? 'duo-btn-surface' : 'duo-btn-blue'
+              }`}
             >
               <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Quét mới</span>
+              <span className="hidden sm:inline">Quét mới</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setShowWordStore(true)}
-              className="min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/14 hover:bg-white/22 text-white text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+              onClick={() => setShowManageMenu((v) => !v)}
+              aria-expanded={showManageMenu}
+              aria-label="Quản lý sổ từ và công cụ"
+              className="min-h-[42px] px-3 py-2 rounded-xl duo-btn-surface text-[13.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
-              <BookMarked className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Kho bộ từ</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowAddWordForm((v) => !v);
-                setShowNewBookForm(false);
-                setShowCsvMenu(false);
-              }}
-              aria-expanded={showAddWordForm}
-              className="min-h-[38px] sm:min-h-[40px] px-2.5 sm:px-3 py-1.5 rounded-xl bg-white/14 hover:bg-white/22 text-white text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Thêm</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setShowNewBookForm((v) => !v);
-                setShowCsvMenu(false);
-                setShowAddWordForm(false);
-              }}
-              aria-expanded={showNewBookForm}
-              aria-label="Tạo sổ từ mới"
-              className="min-h-[38px] sm:min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white/14 hover:bg-white/22 text-white text-[12.5px] sm:text-[13px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <BookPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Tạo sổ</span>
+              <MoreHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">Thêm</span>
             </button>
 
             <input
@@ -1094,29 +1088,90 @@ export function DeckTab({
               onChange={handleJsonFileSelected}
               className="hidden"
             />
-            <button
-              type="button"
-              onClick={() => {
-                setShowCsvMenu((v) => !v);
-                setShowNewBookForm(false);
-                setShowAddWordForm(false);
-              }}
-              aria-expanded={showCsvMenu}
-              aria-label="Nhập xuất CSV hoặc sao lưu JSON"
-              className="min-h-[38px] sm:min-h-[40px] px-2.5 py-1.5 rounded-xl bg-white/14 hover:bg-white/22 text-white text-[12.5px] sm:text-[13px] font-medium inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Sao lưu</span>
-            </button>
+
+            {showManageMenu && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  aria-hidden="true"
+                  onClick={() => setShowManageMenu(false)}
+                />
+                <div className="absolute right-0 top-13 z-40 w-56 rounded-2xl border border-[var(--border-hairline)] bg-white dark:bg-[#111827] shadow-xl p-1.5 space-y-0.5">
+                  {onPlayWordbookGames && breakdown.total > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowManageMenu(false);
+                        onPlayWordbookGames(selectedWordbookId);
+                      }}
+                      className="w-full min-h-[40px] px-3 rounded-xl hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[13.5px] font-medium text-[#0B1220] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Gamepad2 className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                      <span>Chơi Mini-Game từ vựng</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowManageMenu(false);
+                      setShowWordStore(true);
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-xl hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[13.5px] font-medium text-[#0B1220] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <BookMarked className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                    <span>Kho bộ từ mẫu</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowManageMenu(false);
+                      setShowAddWordForm((v) => !v);
+                      setShowNewBookForm(false);
+                      setShowCsvMenu(false);
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-xl hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[13.5px] font-medium text-[#0B1220] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                    <span>Thêm từ thủ công</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowManageMenu(false);
+                      setShowNewBookForm((v) => !v);
+                      setShowCsvMenu(false);
+                      setShowAddWordForm(false);
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-xl hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[13.5px] font-medium text-[#0B1220] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <BookPlus className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                    <span>Tạo sổ từ mới</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowManageMenu(false);
+                      setShowCsvMenu((v) => !v);
+                      setShowNewBookForm(false);
+                      setShowAddWordForm(false);
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-xl hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[13.5px] font-medium text-[#0B1220] dark:text-[#F1F5F9] flex items-center gap-2.5 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                    <span>Nhập / Sao lưu dữ liệu</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Sub-strip: Wordbook filter & quick FSRS launch */}
-        <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-[#0F172A] flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border-hairline)]">
+        {/* Minimal underline notebook tabs (only shown when user has multiple notebooks) */}
+        {wordbooks.length > 0 && (
           <div
             role="group"
             aria-label="Chọn sổ từ"
-            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap"
+            className="px-4 sm:px-6 flex items-center gap-5 overflow-x-auto [scrollbar-width:none] border-t border-[var(--border-hairline)]"
           >
             <button
               type="button"
@@ -1125,10 +1180,10 @@ export function DeckTab({
                 setVisibleCount(PAGE_SIZE);
               }}
               aria-pressed={selectedWordbookId === 'all'}
-              className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              className={`min-h-[42px] text-[13.5px] whitespace-nowrap shrink-0 cursor-pointer transition-colors border-b-2 -mb-px ${
                 selectedWordbookId === 'all'
-                  ? 'bg-[#2563EB] text-white'
-                  : 'bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                  ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA] font-bold'
+                  : 'border-transparent text-[#64748B] dark:text-[#94A3B8] font-medium hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
               }`}
             >
               Tất cả ({cards.length})
@@ -1145,10 +1200,10 @@ export function DeckTab({
                     setVisibleCount(PAGE_SIZE);
                   }}
                   aria-pressed={active}
-                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`min-h-[42px] text-[13.5px] whitespace-nowrap shrink-0 cursor-pointer transition-colors border-b-2 -mb-px ${
                     active
-                      ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                      ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA] font-bold'
+                      : 'border-transparent text-[#64748B] dark:text-[#94A3B8] font-medium hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
                   {wb.nameVi}
@@ -1156,40 +1211,14 @@ export function DeckTab({
               );
             })}
           </div>
-
-          {breakdown.total > 0 && (
-            <div className="flex flex-wrap items-center gap-2 text-[13px] tabular-nums shrink-0">
-              <span className="text-[#64748B] dark:text-[#94A3B8]">
-                Mới {breakdown.newCount} · Ôn {breakdown.learningCount} · Thuộc {breakdown.masteredCount} ({masteredPct}%)
-              </span>
-              {onPlayWordbookGames && (
-                <button
-                  type="button"
-                  onClick={() => onPlayWordbookGames(selectedWordbookId)}
-                  className="min-h-[34px] px-2.5 py-1 rounded-lg border border-[#D97706]/35 bg-[#D97706]/8 text-[#D97706] dark:text-[#FBBF24] hover:bg-[#D97706]/15 text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                >
-                  <Gamepad2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Mini-Game</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onReviewWordbook(selectedWordbookId)}
-                className="duo-btn-blue min-h-[36px] px-3 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-              >
-                <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Ôn FSRS</span>
-              </button>
-            </div>
-          )}
-        </div>
+        )}
       </header>
 
       {showAddWordForm && (
-        <div className="studio-card border-[#2563EB]/35 p-4 space-y-3">
+        <div className="studio-card rounded-3xl shadow-sm border-[#2563EB]/35 p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display-serif text-[19px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-              Thêm mẫu từ mới vào LinguaDex
+              Thêm mẫu từ mới vào Hualolend
             </h2>
             <button
               type="button"
@@ -1277,7 +1306,7 @@ export function DeckTab({
               type="button"
               disabled={!newWord.trim() || !newMeaning.trim()}
               onClick={handleSaveManualWord}
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-white text-[15px] font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+              className="min-h-[44px] px-5 py-2 rounded-2xl duo-btn-blue disabled:opacity-40 text-[15px] font-bold cursor-pointer disabled:cursor-not-allowed"
             >
               Lưu vào Dex
             </button>
@@ -1286,7 +1315,7 @@ export function DeckTab({
       )}
 
       {showCsvMenu && (
-        <div className="studio-card p-4 space-y-2.5">
+        <div className="studio-card rounded-3xl shadow-sm p-5 space-y-3">
           <p className="text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
             Xuất nhập dữ liệu &amp; Sao lưu lịch sử FSRS
           </p>
@@ -1354,7 +1383,7 @@ export function DeckTab({
       )}
 
       {showNewBookForm && (
-        <div className="studio-card p-4 flex flex-wrap items-center gap-3">
+        <div className="studio-card rounded-3xl shadow-sm p-5 flex flex-wrap items-center gap-3">
           <label htmlFor="new-wordbook-input" className="sr-only">
             Tên sổ từ mới
           </label>
@@ -1364,13 +1393,13 @@ export function DeckTab({
             value={newBookName}
             onChange={(e) => setNewBookName(e.target.value)}
             placeholder="Ví dụ: Từ vựng IELTS, Giao tiếp du lịch..."
-            className="flex-1 min-w-[200px] min-h-[44px] px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] focus:outline-none focus:border-[#2563EB]"
+            className="flex-1 min-w-[200px] min-h-[44px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] focus:outline-none focus:border-[#2563EB]"
           />
           <button
             type="button"
             disabled={!newBookName.trim()}
             onClick={handleCreateBook}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-white text-[15px] font-semibold cursor-pointer transition-colors"
+            className="min-h-[44px] px-5 py-2 rounded-2xl duo-btn-blue disabled:opacity-40 text-[15px] font-bold cursor-pointer"
           >
             Tạo sổ
           </button>
@@ -1387,7 +1416,7 @@ export function DeckTab({
                 aria-hidden="true"
               />
               <label htmlFor="deck-search" className="sr-only">
-                Tìm trong LinguaDex hoặc tra từ điển Anh–Việt–IPA
+                Tìm trong Hualolend hoặc tra từ điển Anh–Việt–IPA
               </label>
               <input
                 id="deck-search"
@@ -1426,38 +1455,25 @@ export function DeckTab({
               type="button"
               disabled={!searchQuery.trim() || quickDictLoading}
               onClick={() => void handleQuickSmartLookup()}
-              className="duo-btn-blue min-h-[44px] px-3.5 py-2 rounded-xl disabled:opacity-45 text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white disabled:opacity-40 text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              <Search className="w-4 h-4" aria-hidden="true" />
               <span>{quickDictLoading ? 'Đang tra...' : 'Tra IPA'}</span>
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* Dex View Switcher */}
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            {/* Clean 3-option View Switcher */}
             <div
               role="group"
-              aria-label="Kiểu hiển thị LinguaDex"
+              aria-label="Kiểu hiển thị bộ sưu tập"
               className="inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#111827] border border-[var(--border-hairline)]"
             >
               <button
                 type="button"
-                aria-pressed={viewMode === 'dex'}
-                onClick={() => setViewMode('dex')}
-                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                  viewMode === 'dex'
-                    ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#B91C1C] dark:text-[#FCA5A5] shadow-xs'
-                    : 'text-[#64748B] dark:text-[#94A3B8]'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Mục lục Dex</span>
-              </button>
-              <button
-                type="button"
                 aria-pressed={viewMode === 'grid'}
                 onClick={() => setViewMode('grid')}
-                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   viewMode === 'grid'
                     ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                     : 'text-[#64748B] dark:text-[#94A3B8]'
@@ -1470,7 +1486,7 @@ export function DeckTab({
                 type="button"
                 aria-pressed={viewMode === 'list'}
                 onClick={() => setViewMode('list')}
-                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
+                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                   viewMode === 'list'
                     ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                     : 'text-[#64748B] dark:text-[#94A3B8]'
@@ -1481,23 +1497,23 @@ export function DeckTab({
               </button>
               <button
                 type="button"
-                aria-pressed={viewMode === 'habitats'}
-                onClick={() => setViewMode('habitats')}
-                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
-                  viewMode === 'habitats'
+                aria-pressed={viewMode === 'dex'}
+                onClick={() => setViewMode('dex')}
+                className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
+                  viewMode === 'dex'
                     ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                     : 'text-[#64748B] dark:text-[#94A3B8]'
                 }`}
               >
-                <Compass className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Chủ đề</span>
+                <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Dex</span>
               </button>
             </div>
 
-            {!loadError && !isLoading && viewMode !== 'habitats' && (
+            {!loadError && !isLoading && (
               <>
                 <select
-                  aria-label="Lọc theo chủ đề Dex"
+                  aria-label="Lọc theo chủ đề"
                   value={habitatFilter}
                   onChange={(e) => {
                     setHabitatFilter(e.target.value as DexHabitatId | 'all');
@@ -1505,7 +1521,7 @@ export function DeckTab({
                   }}
                   className="min-h-[42px] px-2.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-medium [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
                 >
-                  <option value="all">Chủ đề: Tất cả</option>
+                  <option value="all">Tất cả chủ đề</option>
                   {DEX_HABITATS.map((h) => (
                     <option key={h.id} value={h.id}>
                       {h.labelVi}
@@ -1514,60 +1530,90 @@ export function DeckTab({
                 </select>
 
                 {viewMode !== 'dex' && cards.length > 0 && (
-                  <>
-                    <select
-                      aria-label="Lọc theo mức độ ghi nhớ"
-                      value={masteryFilter}
-                      onChange={(e) => {
-                        setMasteryFilter(e.target.value as MasteryTier);
-                        setVisibleCount(PAGE_SIZE);
-                      }}
-                      className="min-h-[42px] px-2.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-medium [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
-                    >
-                      <option value="all">Mức: Tất cả</option>
-                      <option value="new">Từ mới</option>
-                      <option value="learning">Đang ôn</option>
-                      <option value="mastered">Thành thạo</option>
-                    </select>
-
-                    <select
-                      aria-label="Lọc theo nguồn học"
-                      value={sourceFilter}
-                      onChange={(e) => {
-                        setSourceFilter(e.target.value as CardSourceType | 'all');
-                        setVisibleCount(PAGE_SIZE);
-                      }}
-                      className="min-h-[42px] px-2.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-medium [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
-                    >
-                      <option value="all">Nguồn: Tất cả</option>
-                      <option value="camera">Chụp ảnh</option>
-                      <option value="video">Từ Video</option>
-                      <option value="reading">Bài đọc</option>
-                      <option value="extension">Extension Web</option>
-                      <option value="lookup">Tra nhanh</option>
-                    </select>
-
-                    <select
-                      aria-label="Sắp xếp danh sách từ"
-                      value={sortOrder}
-                      onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-                      className="min-h-[42px] px-2.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-medium [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
-                    >
-                      <option value="newest">Mới nhất</option>
-                      <option value="az">A đến Z</option>
-                    </select>
-                  </>
+                  <button
+                    type="button"
+                    aria-expanded={showMoreFilters}
+                    onClick={() => setShowMoreFilters((v) => !v)}
+                    className={`min-h-[42px] px-3 py-1.5 rounded-xl border text-[13px] font-semibold whitespace-nowrap cursor-pointer transition-colors ${
+                      showMoreFilters || masteryFilter !== 'all' || sourceFilter !== 'all' || sortOrder !== 'newest'
+                        ? 'border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA] bg-[#2563EB]/6'
+                        : 'border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#475569] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                    }`}
+                  >
+                    Lọc thêm
+                  </button>
                 )}
               </>
             )}
           </div>
         </div>
 
+        {/* Optional collapsed secondary filters */}
+        {showMoreFilters && viewMode !== 'dex' && cards.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <select
+              aria-label="Lọc theo mức độ ghi nhớ"
+              value={masteryFilter}
+              onChange={(e) => {
+                setMasteryFilter(e.target.value as MasteryTier);
+                setVisibleCount(PAGE_SIZE);
+              }}
+              className="min-h-[38px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-medium [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
+            >
+              <option value="all">Mức: Tất cả</option>
+              <option value="new">Từ mới</option>
+              <option value="learning">Đang ôn</option>
+              <option value="mastered">Thành thạo</option>
+            </select>
+
+            <select
+              aria-label="Lọc theo nguồn học"
+              value={sourceFilter}
+              onChange={(e) => {
+                setSourceFilter(e.target.value as CardSourceType | 'all');
+                setVisibleCount(PAGE_SIZE);
+              }}
+              className="min-h-[38px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-medium [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
+            >
+              <option value="all">Nguồn: Tất cả</option>
+              <option value="camera">Chụp ảnh</option>
+              <option value="video">Từ Video</option>
+              <option value="reading">Bài đọc</option>
+              <option value="extension">Extension Web</option>
+              <option value="lookup">Tra nhanh</option>
+            </select>
+
+            <select
+              aria-label="Sắp xếp danh sách từ"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as SortOrder)}
+              className="min-h-[38px] px-2.5 py-1 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-medium [color-scheme:light] dark:[color-scheme:dark] cursor-pointer"
+            >
+              <option value="newest">Mới nhất</option>
+              <option value="az">A đến Z</option>
+            </select>
+
+            {(masteryFilter !== 'all' || sourceFilter !== 'all' || sortOrder !== 'newest') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMasteryFilter('all');
+                  setSourceFilter('all');
+                  setSortOrder('newest');
+                }}
+                className="text-[12.5px] font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline px-1 cursor-pointer"
+              >
+                Đặt lại
+              </button>
+            )}
+          </div>
+        )}
+
         {quickDictResult &&
           (() => {
             const alreadySaved = isCardInDeck(cards, quickDictResult.word, 'en');
             return (
-              <div className="studio-card border-[#2563EB]/35 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="studio-card rounded-3xl shadow-sm border-[#2563EB]/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1 min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-2">
                     <span className="font-display-serif text-[20px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -1683,7 +1729,7 @@ export function DeckTab({
           <button
             type="button"
             onClick={onRetryLoad}
-            className="min-h-[48px] px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+            className="min-h-[48px] px-6 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer"
           >
             <RotateCcw className="w-5 h-5" aria-hidden="true" />
             <span>Thử lại</span>
@@ -1693,7 +1739,7 @@ export function DeckTab({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT: Authentic Dual-Zone Pokédex Specimen Screen + Mascot Lumi + eJoy Extension Bridge */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="studio-card rounded-2xl overflow-hidden border-2 border-[#B91C1C]/25 dark:border-[#DC2626]/30">
+            <div className="studio-card rounded-2xl overflow-hidden">
               {/* Screen Top Frame */}
               <div className="px-4 py-2.5 bg-[#0F172A] text-white flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-[13px] font-mono tabular-nums">
@@ -1730,7 +1776,7 @@ export function DeckTab({
                 {/* Handheld Dex Screen Mode Selector */}
                 <div
                   role="tablist"
-                  aria-label="Chế độ màn hình LinguaDex"
+                  aria-label="Chế độ màn hình Hualolend"
                   className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#090D16] border border-[var(--border-hairline)]"
                 >
                   <button
@@ -1996,14 +2042,14 @@ export function DeckTab({
                         <button
                           type="submit"
                           disabled={!drillInput.trim()}
-                          className="flex-1 min-h-[42px] px-4 py-2 rounded-xl bg-[#059669] hover:bg-[#047857] disabled:opacity-45 text-white text-[14px] font-semibold cursor-pointer transition-colors"
+                          className="flex-1 min-h-[44px] px-4 py-2 rounded-2xl duo-btn-green disabled:opacity-45 text-[14.5px] font-bold cursor-pointer"
                         >
                           Kiểm tra ngay
                         </button>
                         <button
                           type="button"
                           onClick={() => setDrillShowHint((v) => !v)}
-                          className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[13px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer"
+                          className="min-h-[44px] px-3.5 py-2 rounded-2xl duo-btn-surface text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer"
                         >
                           {drillShowHint ? 'Ẩn gợi ý' : 'Gợi ý chữ'}
                         </button>
@@ -2033,7 +2079,7 @@ export function DeckTab({
                   </div>
                 ) : activeDexEntry.discovered && activeDexEntry.card ? (
                   <>
-                    <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#F1F5F9] dark:bg-[#090D16] border border-[var(--border-hairline)]">
+                    <div className="relative aspect-[16/9] max-h-[210px] w-full rounded-xl overflow-hidden bg-[#F1F5F9] dark:bg-[#090D16] border border-[var(--border-hairline)]">
                       {activeDexEntry.card.imageUrl && !brokenImageIds[activeDexEntry.card.id] ? (
                         <img
                           src={activeDexEntry.card.imageUrl}
@@ -2094,7 +2140,7 @@ export function DeckTab({
                           <button
                             type="button"
                             onClick={() => handlePlayDexVoiceReadout(activeDexEntry)}
-                            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                            className="min-h-[40px] px-3.5 py-1.5 rounded-xl duo-btn-blue text-[13px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                           >
                             <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>Đọc hồ sơ</span>
@@ -2187,7 +2233,7 @@ export function DeckTab({
                     <button
                       type="button"
                       onClick={() => openCardInspector(activeDexEntry.card!.id, 'profile')}
-                      className="w-full min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] hover:border-[#2563EB] bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] text-[14px] font-semibold cursor-pointer transition-colors"
+                      className="w-full min-h-[44px] px-4 py-2 rounded-2xl duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9] text-[14px] font-bold cursor-pointer"
                     >
                       Mở chi tiết &amp; Chỉnh sửa hồ sơ {activeDexEntry.dexCode}
                     </button>
@@ -2195,7 +2241,7 @@ export function DeckTab({
                 ) : (
                   /* Undiscovered Silhouette Entry Screen */
                   <div className="space-y-4">
-                    <div className="relative aspect-[16/10] w-full rounded-xl overflow-hidden bg-[#0F172A] border border-[#334155] flex flex-col items-center justify-center p-4 text-center">
+                    <div className="relative aspect-[16/9] max-h-[210px] w-full rounded-xl overflow-hidden bg-[#0F172A] border border-[#334155] flex flex-col items-center justify-center p-4 text-center">
                       <div
                         aria-hidden="true"
                         className="absolute inset-0 opacity-20"
@@ -2248,7 +2294,7 @@ export function DeckTab({
                             onGoToCapture();
                           }
                         }}
-                        className="flex-1 min-h-[44px] px-4 py-2 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        className="flex-1 min-h-[46px] px-4 py-2 rounded-2xl duo-btn-red text-[14px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>Quét Camera bắt mẫu này</span>
@@ -2258,7 +2304,7 @@ export function DeckTab({
                         type="button"
                         disabled={unlockingKey === activeDexEntry.key}
                         onClick={() => void handleUnlockSilhouetteEntry(activeDexEntry)}
-                        className="min-h-[44px] px-3.5 py-2 rounded-xl border border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#2563EB]/10 text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                        className="min-h-[46px] px-4 py-2 rounded-2xl duo-btn-surface text-[#2563EB] dark:text-[#60A5FA] text-[14px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>
@@ -2271,17 +2317,26 @@ export function DeckTab({
               </div>
             </div>
 
-            {/* Lumi Mascot Stage — Always Visible Beside Pokédex Screen */}
-            <div className="studio-card p-4 rounded-2xl flex items-start gap-4">
-              <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden border border-[var(--border-hairline)] bg-[#EFF6FF] dark:bg-[#1E293B] shrink-0 animate-soft-float">
+            {/* Lumi Mascot Stage — Seamless Companion Beside Dex Card */}
+            <div className="bg-[#F7F7F5] dark:bg-[#0F172A] border border-[var(--border-hairline)] p-4 sm:p-5 rounded-3xl flex items-center gap-4">
+              <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] shrink-0 animate-soft-float flex items-center justify-center">
                 {!lumiImgError ? (
-                  <img
-                    src="/assets/mascot/lumi_chat.jpg"
-                    alt="Linh vật Lumi đồng hành cùng LinguaDex"
-                    referrerPolicy="no-referrer"
-                    onError={() => setLumiImgError(true)}
-                    className="w-full h-full object-cover"
-                  />
+                  <>
+                    <img
+                      src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+                      alt="Linh vật Lumi đồng hành cùng Hualolend"
+                      referrerPolicy="no-referrer"
+                      onError={() => setLumiImgError(true)}
+                      className="w-full h-full object-contain scale-105 dark:hidden"
+                    />
+                    <img
+                      src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+                      alt="Linh vật Lumi đồng hành cùng Hualolend"
+                      referrerPolicy="no-referrer"
+                      onError={() => setLumiImgError(true)}
+                      className="w-full h-full object-contain scale-105 hidden dark:block"
+                    />
+                  </>
                 ) : (
                   <div className="w-full h-full flex items-center justify-center bg-[#2563EB] text-white font-display-serif text-[28px] font-bold">
                     L
@@ -2296,7 +2351,7 @@ export function DeckTab({
                   </p>
                   <p className="text-[14px] text-[#475569] dark:text-[#CBD5E1] leading-snug mt-0.5">
                     {activeDexEntry.discovered
-                      ? `Mẫu ${activeDexEntry.dexCode} "${activeDexEntry.word}" đã vào bộ sưu tập! Hỏi mình luyện hội thoại hoặc mở Video eJoy bên dưới để gặp từ này trong ngữ cảnh thật nhé.`
+                      ? `Mẫu ${activeDexEntry.dexCode} "${activeDexEntry.word}" đã vào bộ sưu tập! Hỏi mình luyện hội thoại hoặc mở Hualo Video bên dưới để gặp từ này trong ngữ cảnh thật nhé.`
                       : `Mẫu ${activeDexEntry.dexCode} (${activeDexEntry.word}) vẫn là bóng ẩn! Hãy bấm Quét Camera để chụp vật thật và mở khóa cùng mình.`}
                   </p>
                 </div>
@@ -2305,7 +2360,7 @@ export function DeckTab({
                   <button
                     type="button"
                     onClick={() => openCardInspector(activeDexEntry.card!.id, 'lumi-chat')}
-                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="min-h-[42px] px-4 py-1.5 rounded-2xl duo-btn-blue text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Trò chuyện cùng Lumi về &ldquo;{activeDexEntry.word}&rdquo;</span>
@@ -2325,7 +2380,7 @@ export function DeckTab({
                         onGoToCapture();
                       }
                     }}
-                    className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="min-h-[42px] px-4 py-1.5 rounded-2xl duo-btn-blue text-[13px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Camera className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>Cùng Lumi đi quét mẫu này</span>
@@ -2336,9 +2391,9 @@ export function DeckTab({
 
             {/* Transition Strip: From Core Dex -> eJoy Extensions */}
             {activeDexEntry.discovered && activeDexEntry.card && (
-              <div className="studio-card p-4 rounded-2xl space-y-2.5">
+              <div className="studio-card p-4 sm:p-5 rounded-3xl shadow-xs space-y-2.5">
                 <p className="text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                  Mở rộng kiểu eJoy cho mẫu {activeDexEntry.dexCode} ({activeDexEntry.word})
+                  Mở rộng học tập cho mẫu {activeDexEntry.dexCode} ({activeDexEntry.word})
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   {onExploreVideoForWord && (
@@ -2348,7 +2403,7 @@ export function DeckTab({
                       className="min-h-[42px] px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#2563EB] text-left text-[13px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center gap-2 cursor-pointer transition-colors"
                     >
                       <Film className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
-                      <span className="truncate">Tìm Video eJoy</span>
+                      <span className="truncate">Tìm Hualo Video</span>
                     </button>
                   )}
 
@@ -2384,18 +2439,18 @@ export function DeckTab({
           </div>
 
           {/* RIGHT: Master Pokédex Index Matrix (#001 - #024+ Discovered & Silhouettes) */}
-          <div className="lg:col-span-7 studio-card p-4 rounded-2xl space-y-3.5">
+          <div className="lg:col-span-7 studio-card p-4 sm:p-5 rounded-3xl shadow-sm space-y-3.5">
             {dailyHuntEntry && (
-              <div className="rounded-xl border border-[#B91C1C]/25 bg-gradient-to-r from-[#FEF2F2] via-[#FFFFFF] to-[#EFF6FF] dark:from-[#291014] dark:via-[#111827] dark:to-[#0F172A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-[#B91C1C] text-white flex items-center justify-center shrink-0">
+              <div className="pb-3.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-9 h-9 rounded-xl bg-[#2563EB]/10 dark:bg-[#60A5FA]/15 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
                     <Target className="w-4 h-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-[12px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                    <p className="text-[12px] font-medium text-[#566074] dark:text-[#94A3B8]">
                       Mục tiêu săn hôm nay · {dailyHuntEntry.dexCode}
                     </p>
-                    <p className="text-[14px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] truncate">
+                    <p className="text-[14.5px] font-bold text-[#0B1220] dark:text-[#F4F7FB] truncate">
                       {dailyHuntEntry.word} ({dailyHuntEntry.meaningVi})
                     </p>
                   </div>
@@ -2425,7 +2480,7 @@ export function DeckTab({
                         onGoToCapture();
                       }
                     }}
-                    className="min-h-[34px] px-3 rounded-lg bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="min-h-[36px] px-3.5 rounded-xl duo-btn-blue text-[12.5px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Camera className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>Quét bắt</span>
@@ -2470,7 +2525,7 @@ export function DeckTab({
                   onClick={() => setDexDiscoveryFilter('locked')}
                   className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[13px] font-semibold cursor-pointer ${
                     dexDiscoveryFilter === 'locked'
-                      ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#B91C1C] dark:text-[#FCA5A5] shadow-xs'
+                      ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs'
                       : 'text-[#64748B] dark:text-[#94A3B8]'
                   }`}
                 >
@@ -2483,39 +2538,51 @@ export function DeckTab({
               </span>
             </div>
 
-            {/* Habitat Filter Strip */}
+            {/* Habitat Filter Strip (clean single-line row, zero clipping or orphan wrapping) */}
             <div
               role="group"
               aria-label="Lọc theo môi trường thực tế"
-              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:flex-wrap"
+              className="flex items-center gap-4 overflow-x-auto pb-1 border-b border-[var(--border-hairline)] [scrollbar-width:none]"
             >
               <button
                 type="button"
                 aria-pressed={habitatFilter === 'all'}
                 onClick={() => setHabitatFilter('all')}
-                className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                className={`relative min-h-[34px] pb-2 text-[13px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   habitatFilter === 'all'
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+                    ? 'font-semibold text-[#2563EB] dark:text-[#60A5FA] after:absolute after:bottom-0 after:inset-x-0 after:h-[2px] after:bg-[#2563EB] dark:after:bg-[#60A5FA] after:rounded-full'
+                    : 'font-medium text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
                 }`}
               >
-                Mọi môi trường
+                Tất cả
               </button>
               {DEX_HABITATS.map((hab) => {
                 const active = habitatFilter === hab.id;
+                const shortLabel =
+                  hab.id === 'home-objects'
+                    ? 'Quanh nhà'
+                    : hab.id === 'food-cafe'
+                      ? 'Ẩm thực'
+                      : hab.id === 'work-tech'
+                        ? 'Công việc'
+                        : hab.id === 'media-reading'
+                          ? 'Video'
+                          : 'Giao tiếp';
                 return (
                   <button
                     key={hab.id}
                     type="button"
                     aria-pressed={active}
+                    aria-label={hab.labelVi}
+                    title={hab.labelVi}
                     onClick={() => setHabitatFilter(hab.id)}
-                    className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[12px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`relative min-h-[34px] pb-2 text-[13px] whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#2563EB] text-white'
-                        : 'bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+                        ? 'font-semibold text-[#2563EB] dark:text-[#60A5FA] after:absolute after:bottom-0 after:inset-x-0 after:h-[2px] after:bg-[#2563EB] dark:after:bg-[#60A5FA] after:rounded-full'
+                        : 'font-medium text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
                     }`}
                   >
-                    {hab.labelVi}
+                    {shortLabel}
                   </button>
                 );
               })}
@@ -2551,13 +2618,13 @@ export function DeckTab({
                       key={entry.key}
                       type="button"
                       onClick={() => setActiveDexKey(entry.key)}
-                      className={`group rounded-xl p-2.5 text-left transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                      className={`group rounded-2xl p-2.5 text-left transition-all hover:-translate-y-0.5 cursor-pointer flex flex-col justify-between gap-2 ${
                         entry.discovered
                           ? isSelected
-                            ? 'bg-[#EFF6FF] dark:bg-[#1E293B] border-2 border-[#2563EB] shadow-xs'
-                            : 'bg-[#FFFFFF] dark:bg-[#0F172A] border border-[var(--border-hairline)] hover:border-[#2563EB]/55'
+                            ? 'bg-[#EFF6FF] dark:bg-[#1E293B] border-2 border-[#2563EB] shadow-sm'
+                            : 'bg-[#FFFFFF] dark:bg-[#0F172A] border border-[var(--border-hairline)] hover:border-[#2563EB]/55 hover:shadow-xs'
                           : isSelected
-                            ? 'bg-[#FEF2F2] dark:bg-[#1F1518] border-2 border-[#B91C1C] shadow-xs'
+                            ? 'bg-[#EEF2FF] dark:bg-[#1E1B4B]/45 border-2 border-[#4F46E5]/65 shadow-sm'
                             : 'bg-[#F8FAFC] dark:bg-[#090D16] border border-dashed border-[#CBD5E1] dark:border-[#334155] hover:border-[#64748B]'
                       }`}
                     >
@@ -2618,17 +2685,33 @@ export function DeckTab({
           </div>
         </div>
       ) : cards.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center text-center px-4 py-12 space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-[#F1F5F9] dark:bg-[#111827] text-[#64748B] dark:text-[#94A3B8] flex items-center justify-center">
-            <Layers className="w-8 h-8" aria-hidden="true" />
+        <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-12 space-y-4 rounded-3xl bg-[#F7F7F5] dark:bg-[#0F172A] border border-[var(--border-hairline)]">
+          <div className="w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center">
+            <img
+              src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+              alt="Linh vật Lumi chờ bạn chụp mẫu đầu tiên"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain animate-soft-float dark:hidden"
+            />
+            <img
+              src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+              alt="Linh vật Lumi chờ bạn chụp mẫu đầu tiên"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain animate-soft-float hidden dark:block"
+            />
           </div>
-          <p className="font-display-serif text-[20px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-            LinguaDex còn trống
-          </p>
+          <div className="space-y-1 max-w-sm">
+            <p className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+              Bộ sưu tập Dex còn trống
+            </p>
+            <p className="text-[14px] text-[#566074] dark:text-[#94A3B8]">
+              Chụp đồ vật quanh bạn bằng Camera hoặc lưu từ khi xem Hualo Video để Lumi cất vào sổ từ.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onGoToCapture}
-            className="min-h-[48px] px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+            className="min-h-[48px] px-6 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer"
           >
             <Camera className="w-5 h-5" aria-hidden="true" />
             <span>Chụp mẫu đầu tiên</span>
@@ -2642,7 +2725,7 @@ export function DeckTab({
             return (
               <div
                 key={stat.definition.id}
-                className="studio-card p-5 rounded-2xl flex flex-col justify-between space-y-4"
+                className="studio-card p-5 rounded-3xl shadow-xs flex flex-col justify-between space-y-4 transition-all hover:-translate-y-0.5 hover:shadow-md"
               >
                 <div className="space-y-2">
                   <div className="flex items-baseline justify-between gap-2">
@@ -2710,7 +2793,7 @@ export function DeckTab({
                     setViewMode('grid');
                     setVisibleCount(PAGE_SIZE);
                   }}
-                  className="min-h-[42px] w-full px-4 py-2 rounded-xl border border-[var(--border-hairline)] hover:border-[#2563EB] disabled:opacity-40 text-[#0F172A] dark:text-[#F1F5F9] text-[14px] font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  className="min-h-[44px] w-full px-4 py-2 rounded-2xl duo-btn-surface disabled:opacity-40 text-[#0F172A] dark:text-[#F1F5F9] text-[14px] font-bold cursor-pointer disabled:cursor-not-allowed"
                 >
                   {stat.totalCount > 0 ? 'Xem toàn bộ chủ đề này' : 'Chưa có mẫu vật'}
                 </button>
@@ -2728,7 +2811,7 @@ export function DeckTab({
               <button
                 type="button"
                 onClick={() => void handleQuickSmartLookup()}
-                className="min-h-[44px] px-5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="min-h-[44px] px-5 py-2 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" aria-hidden="true" />
                 <span>Tra từ điển "{searchQuery.trim()}"</span>
@@ -2744,7 +2827,7 @@ export function DeckTab({
                 setSelectedWordbookId('all');
                 setQuickDictResult(null);
               }}
-              className="min-h-[44px] px-5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-semibold cursor-pointer hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B]"
+              className="min-h-[44px] px-5 py-2 rounded-2xl duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-bold cursor-pointer"
             >
               Đặt lại bộ lọc
             </button>
@@ -2788,7 +2871,7 @@ export function DeckTab({
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="min-h-[44px] px-6 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer transition-colors"
+                className="min-h-[44px] px-6 py-2 rounded-2xl duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-bold cursor-pointer"
               >
                 Tải thêm ({filteredCards.length - pagedCards.length} mẫu)
               </button>

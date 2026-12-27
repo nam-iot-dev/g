@@ -5,13 +5,20 @@ import { AppSplashScreen } from './components/AppSplashScreen';
 import { BottomTabBar, type AuthUserSummary } from './components/BottomTabBar';
 import { CaptureTab } from './components/CaptureTab';
 import { DeckTab } from './components/DeckTab';
+import { ExtensionStudioModal } from './components/ExtensionStudioModal';
+import { ExtensionFeaturePage } from './components/ExtensionFeaturePage';
+import { GuidesPage } from './components/GuidesPage';
+import { HomeLandingPage } from './components/HomeLandingPage';
 import { KnowledgeTab } from './components/KnowledgeTab';
 import { LearningPathTab } from './components/LearningPathTab';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { PitchSlideModal } from './components/PitchSlideModal';
+import { PdfReaderPanel } from './components/PdfReaderPanel';
+import { PitchDeckPage } from './components/PitchDeckPage';
+import { PublicHeader } from './components/PublicHeader';
 import { ReviewTab } from './components/ReviewTab';
 import { SavedWordsModal } from './components/SavedWordsModal';
 import { SettingsTab } from './components/SettingsTab';
+import { SiteFooter } from './components/SiteFooter';
 import { ToastBanner } from './components/ToastBanner';
 import { VideoTab } from './components/VideoTab';
 import { auth, signInWithGoogle, signOutUser } from './firebase';
@@ -22,6 +29,7 @@ import type {
   DailyReviewStats,
   DexHuntTarget,
   ExamResultRecord,
+  ExtensionInboxItem,
   IdentifiedCandidate,
   KnowledgeMode,
   LearningPathLesson,
@@ -79,31 +87,38 @@ import {
   saveSettingsToStorage,
   saveWordbooksToStorage,
 } from './utils/storage';
+import {
+  buildPathForRoute,
+  isPublicRoute,
+  resolveRouteFromLocation,
+  ROUTE_TITLES,
+  type AppRoute,
+} from './utils/router';
 import { buildCardsFromWordStorePack } from './utils/wordStoreLogic';
 import { buildDefaultWordbooks } from './utils/wordbookLogic';
 
+function routeToTab(route: AppRoute): TabId {
+  if (route === 'video') return 'video';
+  if (route === 'wordbooks' || route === 'review') return 'deck';
+  if (route === 'learn') return 'learn';
+  if (route === 'settings') return 'settings';
+  return 'capture';
+}
+
 export default function App() {
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() => {
+    if (typeof window === 'undefined') return 'home';
+    return resolveRouteFromLocation(window.location.pathname, window.location.search);
+  });
   const [activeTab, setActiveTab] = useState<TabId>(() => {
     if (typeof window === 'undefined') return 'capture';
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('yt')) return 'video';
-    const requested = params.get('tab');
-    if (
-      requested === 'capture' ||
-      requested === 'video' ||
-      requested === 'learn' ||
-      requested === 'deck' ||
-      requested === 'settings'
-    ) {
-      return requested;
-    }
-    if (requested === 'review') return 'deck';
-    if (requested === 'knowledge') return 'learn';
-    return 'capture';
+    return routeToTab(resolveRouteFromLocation(window.location.pathname, window.location.search));
   });
   const [deckSubView, setDeckSubView] = useState<'dex' | 'review'>(() => {
     if (typeof window === 'undefined') return 'dex';
-    return new URLSearchParams(window.location.search).get('tab') === 'review' ? 'review' : 'dex';
+    return resolveRouteFromLocation(window.location.pathname, window.location.search) === 'review'
+      ? 'review'
+      : 'dex';
   });
   const [selectedReviewWordbookId, setSelectedReviewWordbookId] = useState<string>('all');
   const [reviewInitialMode, setReviewInitialMode] = useState<ReviewMode | null>(null);
@@ -116,6 +131,11 @@ export default function App() {
     if (typeof window === 'undefined') return null;
     const yt = new URLSearchParams(window.location.search).get('yt');
     return yt ? yt.trim() : null;
+  });
+  const [requestedReadUrl, setRequestedReadUrl] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const readUrl = new URLSearchParams(window.location.search).get('readUrl');
+    return readUrl ? readUrl.trim() : null;
   });
 
   // Firebase Auth & Cloud Sync state
@@ -156,14 +176,17 @@ export default function App() {
   const [knowledgeLessonTool, setKnowledgeLessonTool] = useState<'home' | 'placement' | null>(null);
   const [savedWordsOpen, setSavedWordsOpen] = useState(false);
   const [focusedSavedCardId, setFocusedSavedCardId] = useState<string | null>(null);
-  const [pitchSlideOpen, setPitchSlideOpen] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return new URLSearchParams(window.location.search).get('slide') === 'p-innovation';
-  });
+  const [extensionStudioOpen, setExtensionStudioOpen] = useState(false);
+  const [pdfReaderOpen, setPdfReaderOpen] = useState(false);
+  const [extSyncToken, setExtSyncToken] = useState<string | null>(null);
+  const [extSyncTokenLoading, setExtSyncTokenLoading] = useState(false);
+  const [extInboxItems, setExtInboxItems] = useState<ExtensionInboxItem[]>([]);
   const [splashOpen, setSplashOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
+    const initialRoute = resolveRouteFromLocation(window.location.pathname, window.location.search);
+    if (isPublicRoute(initialRoute) || initialRoute === 'pdf') return false;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('yt') || params.get('slide')) return false;
+    if (params.get('yt') || params.get('tool') === 'pdf' || params.get('readUrl')) return false;
     try {
       if (window.sessionStorage.getItem('lingualens_splashed') === '1') {
         return false;
@@ -192,7 +215,7 @@ export default function App() {
     [firebaseUser],
   );
 
-  // Sync theme mode with html.dark class + system preference listener
+  // Sync theme mode with html.dark class, mobile theme-color meta + system preference listener
   useEffect(() => {
     const root = document.documentElement;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -202,6 +225,17 @@ export default function App() {
         settings.themeMode === 'dark' ||
         (settings.themeMode === 'system' && media.matches);
       root.classList.toggle('dark', shouldBeDark);
+      const themeMeta = document.getElementById('meta-theme-color');
+      if (themeMeta) {
+        themeMeta.setAttribute('content', shouldBeDark ? '#070A12' : '#F3F3F0');
+      }
+      const statusBarMeta = document.getElementById('meta-status-bar-style');
+      if (statusBarMeta) {
+        statusBarMeta.setAttribute(
+          'content',
+          shouldBeDark ? 'black-translucent' : 'default',
+        );
+      }
     };
 
     applyTheme();
@@ -291,25 +325,68 @@ export default function App() {
     };
   }, []);
 
-  const handleSelectTab = useCallback((tab: TabId) => {
-    if (
-      tab === 'capture' ||
-      tab === 'video' ||
-      tab === 'learn' ||
-      tab === 'deck' ||
-      tab === 'settings'
-    ) {
-      setActiveTab(tab);
-    } else if (tab === 'review') {
-      setDeckSubView('review');
-      setActiveTab('deck');
-    } else if (tab === 'knowledge') {
-      setActiveTab('learn');
-      setKnowledgeOpen(true);
-    } else {
-      setActiveTab('capture');
+  const applyRouteState = useCallback((route: AppRoute) => {
+    setCurrentRoute(route);
+    if (!isPublicRoute(route) && route !== 'pdf') {
+      setActiveTab(routeToTab(route));
+      if (route === 'review') setDeckSubView('review');
+      else if (route === 'wordbooks') setDeckSubView('dex');
+    }
+    if (typeof document !== 'undefined') {
+      document.title = ROUTE_TITLES[route] || 'Hualolend';
     }
   }, []);
+
+  const navigateToRoute = useCallback(
+    (route: AppRoute, options?: { replace?: boolean }) => {
+      applyRouteState(route);
+      if (typeof window !== 'undefined') {
+        const targetPath = buildPathForRoute(route);
+        if (window.location.pathname !== targetPath || window.location.search) {
+          if (options?.replace) {
+            window.history.replaceState({}, '', targetPath);
+          } else {
+            window.history.pushState({}, '', targetPath);
+          }
+        }
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [applyRouteState],
+  );
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.title = ROUTE_TITLES[currentRoute] || 'Hualolend';
+    }
+  }, [currentRoute]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      applyRouteState(resolveRouteFromLocation(window.location.pathname, window.location.search));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [applyRouteState]);
+
+  const handleSelectTab = useCallback(
+    (tab: TabId) => {
+      if (tab === 'capture') navigateToRoute('camera');
+      else if (tab === 'video') navigateToRoute('video');
+      else if (tab === 'learn') navigateToRoute('learn');
+      else if (tab === 'deck') navigateToRoute('wordbooks');
+      else if (tab === 'settings') navigateToRoute('settings');
+      else if (tab === 'review') navigateToRoute('review');
+      else if (tab === 'knowledge') {
+        navigateToRoute('learn');
+        setKnowledgeOpen(true);
+      } else {
+        navigateToRoute('camera');
+      }
+    },
+    [navigateToRoute],
+  );
 
   // Subscribe to Firebase Auth state changes
   useEffect(() => {
@@ -512,7 +589,7 @@ export default function App() {
   const handleSaveCard = useCallback(
     (candidate: IdentifiedCandidate) => {
       createAndAddCard(candidate);
-      showToast(`Đã lưu "${candidate.word}" vào LinguaDex`, 'success', 2400, 'Mở Sổ từ', () => {
+      showToast(`Đã lưu "${candidate.word}" vào Hualolend`, 'success', 2400, 'Mở Sổ từ', () => {
         setSelectedDeckCardId(null);
         setDeckSubView('dex');
         setActiveTab('deck');
@@ -532,6 +609,190 @@ export default function App() {
     },
     [createAndAddCard, showToast],
   );
+
+  const extSyncTokenRef = useRef<string | null>(null);
+  useEffect(() => {
+    extSyncTokenRef.current = extSyncToken;
+  }, [extSyncToken]);
+
+  const fetchExtensionSyncToken = useCallback(async () => {
+    setExtSyncTokenLoading(true);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      let body: Record<string, string> = {};
+      if (firebaseUser) {
+        try {
+          const idToken = await firebaseUser.getIdToken();
+          headers.Authorization = `Bearer ${idToken}`;
+        } catch {
+          // Fall back cleanly if token retrieval fails transiently
+          return;
+        }
+      } else if (extSyncTokenRef.current) {
+        body = { existingToken: extSyncTokenRef.current };
+      }
+
+      const res = await fetch('/api/extension/sync-token', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { syncToken?: string };
+        if (typeof data.syncToken === 'string') {
+          setExtSyncToken(data.syncToken);
+        }
+      }
+    } catch {
+      // Ignore network hiccup
+    } finally {
+      setExtSyncTokenLoading(false);
+    }
+  }, [firebaseUser]);
+
+  const lastExtAuthKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const authKey = firebaseUser?.uid ? `user:${firebaseUser.uid}` : 'guest';
+    if (lastExtAuthKeyRef.current !== authKey) {
+      if (lastExtAuthKeyRef.current !== null) {
+        setExtSyncToken(null);
+        setExtInboxItems([]);
+      }
+      lastExtAuthKeyRef.current = authKey;
+      void fetchExtensionSyncToken();
+    }
+  }, [firebaseUser, fetchExtensionSyncToken]);
+
+  useEffect(() => {
+    if (!extSyncToken || wordbooks.length === 0) return;
+    const payload = {
+      wordbooks: wordbooks.slice(0, 30).map((wb) => ({ id: wb.id, nameVi: wb.nameVi })),
+    };
+    void fetch('/api/extension/wordbooks', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${extSyncToken}`,
+      },
+      body: JSON.stringify(payload),
+    }).catch(() => undefined);
+  }, [extSyncToken, wordbooks]);
+
+  useEffect(() => {
+    if (!extSyncToken) return;
+    let cancelled = false;
+    const pollInbox = async () => {
+      try {
+        const res = await fetch('/api/extension/inbox', {
+          headers: { Authorization: `Bearer ${extSyncToken}` },
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as { items?: ExtensionInboxItem[] };
+        if (!Array.isArray(data.items) || cancelled) return;
+        setExtInboxItems(data.items);
+        if (!extensionStudioOpen && data.items.length > 0 && firebaseUser?.uid) {
+          const fresh = data.items.filter((row) => !row.savedToDeck);
+          if (fresh.length > 0) {
+            fresh.forEach((item) => {
+              createAndAddCard({
+                lang: 'en',
+                word: item.word,
+                phonetic: item.phonetic || '',
+                partOfSpeech: item.partOfSpeech || '',
+                meaningVi: item.meaningVi || 'Từ vựng mới',
+                exampleEn: item.exampleEn || '',
+                exampleVi: item.exampleVi || '',
+                synonyms: [],
+                imageUrl: '',
+                confidence: 1,
+                originalWord: item.word,
+                originalMeaningVi: item.meaningVi || '',
+                wordbookId:
+                  (item.wordbookId && wordbooks.some((w) => w.id === item.wordbookId)
+                    ? item.wordbookId
+                    : wordbooks.find((w) => w.id === 'wb-video')?.id) ??
+                  wordbooks[0]?.id ??
+                  'wb-video',
+                sourceType: 'extension',
+                sourceTitle: item.sourceTitle || 'Hualolend Extension',
+              });
+            });
+            void fetch('/api/extension/inbox/ack', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${extSyncToken}`,
+              },
+              body: JSON.stringify({ ids: fresh.map((f) => f.id) }),
+            });
+            showToast(
+              fresh.length === 1
+                ? `Đã tự đồng bộ "${fresh[0].word}" từ Chrome Extension`
+                : `Đã tự đồng bộ ${fresh.length} từ mới từ Chrome Extension`,
+              'success',
+              2800,
+            );
+          }
+        }
+      } catch {
+        // Ignore transient poll errors
+      }
+    };
+    void pollInbox();
+    const timer = window.setInterval(() => void pollInbox(), extensionStudioOpen ? 4000 : 15000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [extensionStudioOpen, extSyncToken, firebaseUser?.uid, createAndAddCard, wordbooks, showToast]);
+
+  const handleSaveInboxItem = useCallback(
+    (item: ExtensionInboxItem) => {
+      createAndAddCard({
+        lang: 'en',
+        word: item.word,
+        phonetic: item.phonetic || '',
+        partOfSpeech: item.partOfSpeech || '',
+        meaningVi: item.meaningVi || 'Từ vựng mới',
+        exampleEn: item.exampleEn || '',
+        exampleVi: item.exampleVi || '',
+        synonyms: [],
+        imageUrl: '',
+        confidence: 1,
+        originalWord: item.word,
+        originalMeaningVi: item.meaningVi || '',
+        wordbookId:
+          (item.wordbookId && wordbooks.some((w) => w.id === item.wordbookId)
+            ? item.wordbookId
+            : wordbooks.find((w) => w.id === 'wb-video')?.id) ??
+          wordbooks[0]?.id ??
+          'wb-video',
+        sourceType: 'extension',
+        sourceTitle: item.sourceTitle || 'Hualolend Extension',
+      });
+      setExtInboxItems((prev) =>
+        prev.map((row) => (row.id === item.id ? { ...row, savedToDeck: true } : row)),
+      );
+      if (extSyncToken) {
+        void fetch('/api/extension/inbox/ack', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${extSyncToken}`,
+          },
+          body: JSON.stringify({ ids: [item.id] }),
+        });
+      }
+      showToast(`Đã lưu "${item.word}" từ Extension`, 'success', 2200);
+    },
+    [createAndAddCard, extSyncToken, showToast, wordbooks],
+  );
+
+  const handleSaveAllInboxItems = useCallback(() => {
+    const pending = extInboxItems.filter((item) => !item.savedToDeck);
+    if (pending.length === 0) return;
+    pending.forEach((item) => handleSaveInboxItem(item));
+  }, [extInboxItems, handleSaveInboxItem]);
 
   const handleBatchSaveCards = useCallback(
     (candidates: IdentifiedCandidate[]) => {
@@ -1028,38 +1289,125 @@ export default function App() {
     [cards],
   );
 
+  const showingPublicPage = isPublicRoute(currentRoute);
+  const showingPitchPage = currentRoute === 'pitch';
+
+  if (showingPitchPage) {
+    return (
+      <div className="min-h-dvh w-full">
+        <PitchDeckPage
+          themeMode={settings.themeMode}
+          onToggleTheme={() =>
+            setSettings((prev) => ({
+              ...prev,
+              themeMode: prev.themeMode === 'dark' ? 'light' : 'dark',
+            }))
+          }
+          onNavigate={(route) => navigateToRoute(route)}
+          onNotifyInfo={(msg) => showToast(msg, 'info', 2500)}
+        />
+        <ToastBanner toast={toast} onDismiss={dismissToast} />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-dvh w-full bg-optical-shell text-[#0F172A] dark:text-[#F1F5F9] flex flex-col">
-      <BottomTabBar
-        activeTab={activeTab}
-        onSelectTab={handleSelectTab}
-        onOpenSavedWords={() => {
-          setFocusedSavedCardId(null);
-          setSavedWordsOpen(true);
-        }}
-        onOpenPitchSlide={() => setPitchSlideOpen(true)}
-        authUser={authUserSummary}
-        authBusy={authBusy}
-        onSignInGoogle={() => void handleSignInGoogle()}
-        onSignOutGoogle={() => void handleSignOutGoogle()}
-        deckCount={cards.length}
-        dueCount={dueSummary.queue.length}
-        todayCount={todayCount}
-        dailyGoal={settings.dailyGoal}
-        themeMode={settings.themeMode}
-        onToggleTheme={() =>
-          setSettings((prev) => ({
-            ...prev,
-            themeMode: prev.themeMode === 'dark' ? 'light' : 'dark',
-          }))
-        }
-        onNotifyInfo={(msg) => showToast(msg, 'info', 2500)}
-      />
+      {showingPublicPage ? (
+        <PublicHeader
+          activeRoute={currentRoute}
+          onNavigate={(route) => navigateToRoute(route)}
+          themeMode={settings.themeMode}
+          onToggleTheme={() =>
+            setSettings((prev) => ({
+              ...prev,
+              themeMode: prev.themeMode === 'dark' ? 'light' : 'dark',
+            }))
+          }
+        />
+      ) : (
+        <BottomTabBar
+          activeTab={activeTab}
+          activeRoute={currentRoute}
+          onSelectTab={handleSelectTab}
+          onNavigateRoute={(route) => navigateToRoute(route)}
+          onOpenSavedWords={() => {
+            setFocusedSavedCardId(null);
+            setSavedWordsOpen(true);
+          }}
+          authUser={authUserSummary}
+          authBusy={authBusy}
+          onSignInGoogle={() => void handleSignInGoogle()}
+          onSignOutGoogle={() => void handleSignOutGoogle()}
+          deckCount={cards.length}
+          dueCount={dueSummary.queue.length}
+          todayCount={todayCount}
+          dailyGoal={settings.dailyGoal}
+          themeMode={settings.themeMode}
+          onToggleTheme={() =>
+            setSettings((prev) => ({
+              ...prev,
+              themeMode: prev.themeMode === 'dark' ? 'light' : 'dark',
+            }))
+          }
+          onNotifyInfo={(msg) => showToast(msg, 'info', 2500)}
+        />
+      )}
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <OfflineIndicator />
-        <main className="flex-1 min-w-0 pb-24 md:pb-12 max-w-[1360px] mx-auto w-full">
-          {activeTab === 'capture' && (
+        {!showingPublicPage && <OfflineIndicator />}
+        <main
+          className={
+            showingPublicPage
+              ? 'flex-1 min-w-0 w-full'
+              : 'flex-1 min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-12 max-w-[1360px] mx-auto w-full'
+          }
+        >
+          {currentRoute === 'home' && (
+            <HomeLandingPage
+              wordCount={cards.length}
+              wordbookCount={wordbooks.length}
+              onNavigate={(route) => navigateToRoute(route)}
+            />
+          )}
+
+          {currentRoute === 'extension' && (
+            <ExtensionFeaturePage
+              syncToken={extSyncToken}
+              syncTokenLoading={extSyncTokenLoading}
+              onRefreshSyncToken={() => void fetchExtensionSyncToken()}
+              inboxItems={extInboxItems}
+              cards={cards}
+              wordbooks={wordbooks}
+              defaultSpeechSpeed={settings.speechSpeed}
+              onSaveVocabToDeck={handleSaveLessonVocab}
+              onSaveInboxItem={handleSaveInboxItem}
+              onSaveAllInboxItems={handleSaveAllInboxItems}
+              onNavigate={(route) => navigateToRoute(route)}
+              onNoVoice={handleNoVoice}
+            />
+          )}
+
+          {currentRoute === 'guides' && (
+            <GuidesPage onNavigate={(route) => navigateToRoute(route)} />
+          )}
+
+          {currentRoute === 'pdf' && (
+            <PdfReaderPanel
+              open
+              mode="page"
+              onClose={() => navigateToRoute('video')}
+              cards={cards}
+              wordbooks={wordbooks}
+              defaultSpeechSpeed={settings.speechSpeed}
+              onSaveVocabToDeck={handleSaveLessonVocab}
+              onSaveBatchCards={handleBatchSaveCards}
+              onNoVoice={handleNoVoice}
+              onNotifyInfo={(msg) => showToast(msg, 'info', 2500)}
+            />
+          )}
+
+          {!showingPublicPage && currentRoute !== 'pdf' && activeTab === 'capture' && (
             <CaptureTab
               phase={capturePhase}
               setPhase={setCapturePhase}
@@ -1085,6 +1433,7 @@ export default function App() {
                 setDeckSubView('dex');
                 setActiveTab('deck');
               }}
+              onOpenVideoEjoy={() => setActiveTab('video')}
               onUsageUpdate={(used, limit) => {
                 setUsageToday(used);
                 setDailyLimit(limit);
@@ -1094,7 +1443,7 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'video' && (
+          {!showingPublicPage && currentRoute !== 'pdf' && activeTab === 'video' && (
             <VideoTab
               cards={cards}
               wordbooks={wordbooks}
@@ -1111,27 +1460,26 @@ export default function App() {
               onClearInitialSearchQuery={() => setRequestedVideoSearch(null)}
               initialYoutubeUrl={requestedYoutubeUrl}
               onClearInitialYoutubeUrl={() => setRequestedYoutubeUrl(null)}
-              initialReadUrl={null}
-              onClearInitialReadUrl={() => undefined}
+              initialReadUrl={requestedReadUrl}
+              onClearInitialReadUrl={() => setRequestedReadUrl(null)}
               onAddCustomVideo={handleAddCustomVideo}
               onRemoveCustomVideo={handleRemoveCustomVideo}
               onSaveVocabToDeck={handleSaveLessonVocab}
               onSaveBatchCards={handleBatchSaveCards}
               onCompleteVideo={handleCompleteVideo}
               onRecordSkillPractice={handleRecordSkillPractice}
-              onGoToCapture={() => setActiveTab('capture')}
+              onGoToCapture={() => navigateToRoute('camera')}
               onGoToReview={() => {
                 setSelectedReviewWordbookId('all');
                 setReviewInitialMode('fsrs');
-                setDeckSubView('review');
-                setActiveTab('deck');
+                navigateToRoute('review');
               }}
               onNoVoice={handleNoVoice}
               onNotifyInfo={(msg) => showToast(msg, 'info', 2500)}
             />
           )}
 
-          {activeTab === 'learn' && (
+          {!showingPublicPage && currentRoute !== 'pdf' && activeTab === 'learn' && (
             <LearningPathTab
               cards={cards}
               progress={progress}
@@ -1175,41 +1523,43 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'deck' && (
+          {!showingPublicPage && currentRoute !== 'pdf' && activeTab === 'deck' && (
             <div className="space-y-3 md:space-y-4">
               <div className="px-3 pt-2.5 md:px-8 md:pt-4 flex flex-wrap items-center justify-between gap-3">
                 <div
                   role="tablist"
                   aria-label="Phân mục Sổ từ và Ôn tập"
-                  className="inline-flex p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#111827] border border-[var(--border-hairline)]"
+                  className="grid w-full grid-cols-2 sm:inline-flex sm:w-auto max-w-full p-1.5 rounded-2xl bg-[#F1F5F9] dark:bg-[#111827] border border-[var(--border-hairline)] shadow-xs gap-1"
                 >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={deckSubView === 'dex'}
-                    onClick={() => setDeckSubView('dex')}
-                    className={`min-h-[40px] px-4 py-1.5 rounded-lg text-[14px] font-semibold cursor-pointer transition-colors ${
+                    onClick={() => navigateToRoute('wordbooks')}
+                    className={`min-h-[42px] px-3 sm:px-4 py-1.5 rounded-xl text-[13.5px] sm:text-[14px] font-semibold whitespace-nowrap cursor-pointer transition-colors text-center ${
                       deckSubView === 'dex'
                         ? 'bg-white dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                         : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
                     }`}
                   >
-                    LinguaDex &amp; Sổ từ ({cards.length})
+                    <span className="sm:hidden">Sổ từ Dex ({cards.length})</span>
+                    <span className="hidden sm:inline">Hualolend &amp; Sổ từ ({cards.length})</span>
                   </button>
                   <button
                     type="button"
                     role="tab"
                     aria-selected={deckSubView === 'review'}
-                    onClick={() => setDeckSubView('review')}
-                    className={`min-h-[40px] px-4 py-1.5 rounded-lg text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    onClick={() => navigateToRoute('review')}
+                    className={`min-h-[42px] px-3 sm:px-4 py-1.5 rounded-xl text-[13.5px] sm:text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors ${
                       deckSubView === 'review'
                         ? 'bg-white dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                         : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
                     }`}
                   >
-                    <span>Ôn tập FSRS &amp; Mini-game</span>
+                    <span className="sm:hidden">Ôn tập FSRS</span>
+                    <span className="hidden sm:inline">Ôn tập FSRS &amp; Mini-game</span>
                     {dueSummary.queue.length > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[#E11D48] text-white text-[11px] font-bold leading-none tabular-nums">
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#2563EB]/12 text-[#2563EB] dark:bg-[#60A5FA]/20 dark:text-[#93C5FD] text-[11px] font-bold leading-none tabular-nums">
                         {dueSummary.queue.length}
                       </span>
                     )}
@@ -1252,7 +1602,6 @@ export default function App() {
                   }}
                   onRecordSpeakingPractice={() => handleRecordSkillPractice('speaking')}
                   onGoToCapture={() => setActiveTab('capture')}
-                  onOpenPitchSlide={() => setPitchSlideOpen(true)}
                   onNoVoice={handleNoVoice}
                   onNotifyInfo={(msg) => showToast(msg, 'info', 2500)}
                   selectedCardId={selectedDeckCardId}
@@ -1296,7 +1645,7 @@ export default function App() {
             </div>
           )}
 
-          {activeTab === 'settings' && (
+          {!showingPublicPage && currentRoute !== 'pdf' && activeTab === 'settings' && (
             <SettingsTab
               settings={settings}
               usageToday={usageToday}
@@ -1305,7 +1654,6 @@ export default function App() {
               authBusy={authBusy}
               onSignInGoogle={() => void handleSignInGoogle()}
               onSignOutGoogle={() => void handleSignOutGoogle()}
-              onOpenPitchSlide={() => setPitchSlideOpen(true)}
               onPreviewSplash={() => setSplashOpen(true)}
               onUpdateSettings={setSettings}
               onClearAllData={handleClearAllData}
@@ -1313,6 +1661,11 @@ export default function App() {
             />
           )}
         </main>
+        <SiteFooter
+          onNavigate={(route) => navigateToRoute(route)}
+          showExtensionLinks={showingPublicPage}
+          className={showingPublicPage ? '' : 'hidden md:block'}
+        />
       </div>
 
       {knowledgeOpen && (
@@ -1323,15 +1676,15 @@ export default function App() {
           className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs overflow-y-auto"
         >
           <div className="min-h-dvh bg-optical-shell text-[#0F172A] dark:text-[#F1F5F9] max-w-[1280px] mx-auto shadow-2xl">
-            <div className="sticky top-0 z-20 px-4 py-3 md:px-8 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-md border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
-              <span className="text-[14px] font-bold text-[#2563EB] dark:text-[#60A5FA]">
+            <div className="sticky top-0 z-20 px-4 py-3 pt-[calc(0.75rem+env(safe-area-inset-top))] md:px-8 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-md border-b border-[var(--border-hairline)] flex items-center justify-between gap-3">
+              <span className="text-[14px] font-bold text-[#2563EB] dark:text-[#60A5FA] truncate">
                 Kho Kiến thức · Ngữ pháp · IPA · Xếp lớp CEFR
               </span>
               <button
                 type="button"
                 onClick={() => setKnowledgeOpen(false)}
                 aria-label="Đóng kho kiến thức"
-                className="min-h-[38px] px-3.5 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-[#111827] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="duo-btn-surface min-h-[40px] px-3.5 py-1.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
                 <span>Đóng</span>
@@ -1368,10 +1721,40 @@ export default function App() {
         onNoVoice={handleNoVoice}
       />
 
-      <PitchSlideModal
-        open={pitchSlideOpen}
-        onClose={() => setPitchSlideOpen(false)}
-        onNotifyInfo={(msg) => showToast(msg, 'info', 3000)}
+      <ExtensionStudioModal
+        open={extensionStudioOpen}
+        onClose={() => setExtensionStudioOpen(false)}
+        syncToken={extSyncToken}
+        syncTokenLoading={extSyncTokenLoading}
+        onRefreshSyncToken={() => void fetchExtensionSyncToken()}
+        inboxItems={extInboxItems}
+        cards={cards}
+        wordbooks={wordbooks}
+        defaultSpeechSpeed={settings.speechSpeed}
+        onSaveVocabToDeck={handleSaveLessonVocab}
+        onSaveInboxItem={handleSaveInboxItem}
+        onSaveAllInboxItems={handleSaveAllInboxItems}
+        onOpenPdfReader={() => navigateToRoute('pdf')}
+        onOpenVideoTab={() => navigateToRoute('video')}
+        onOpenCameraDex={() => navigateToRoute('camera')}
+        onOpenReview={() => {
+          setSelectedReviewWordbookId('all');
+          setReviewInitialMode('fsrs');
+          navigateToRoute('review');
+        }}
+        onNoVoice={handleNoVoice}
+      />
+
+      <PdfReaderPanel
+        open={pdfReaderOpen}
+        onClose={() => setPdfReaderOpen(false)}
+        cards={cards}
+        wordbooks={wordbooks}
+        defaultSpeechSpeed={settings.speechSpeed}
+        onSaveVocabToDeck={handleSaveLessonVocab}
+        onSaveBatchCards={handleBatchSaveCards}
+        onNoVoice={handleNoVoice}
+        onNotifyInfo={(msg) => showToast(msg, 'info', 2500)}
       />
 
       <ToastBanner toast={toast} onDismiss={dismissToast} />

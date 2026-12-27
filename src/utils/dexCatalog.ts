@@ -339,7 +339,7 @@ export function buildUnifiedDexSlots(cards: VocabCard[]): {
       phonetic: extra.phonetic,
       meaningVi: extra.meaningVi,
       habitat: classifyDexHabitat(extra),
-      clueVi: extra.sourceTitle || 'Mẫu vật thu thập thêm vào LinguaDex',
+      clueVi: extra.sourceTitle || 'Mẫu vật thu thập thêm vào Hualolend',
       iconSlug: inferIconSlug(extra.word),
       discovered: true,
       card: extra,

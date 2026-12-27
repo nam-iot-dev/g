@@ -15,6 +15,7 @@ interface ResultCardProps {
   onOpenInDex?: () => void;
   onDismiss: () => void;
   onNoVoice: () => void;
+  compactLayout?: boolean;
 }
 
 export function ResultCard({
@@ -29,6 +30,7 @@ export function ResultCard({
   onOpenInDex,
   onDismiss,
   onNoVoice,
+  compactLayout = false,
 }: ResultCardProps) {
   const [imgError, setImgError] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
@@ -72,22 +74,40 @@ export function ResultCard({
   };
 
   return (
-    <div className="w-full max-w-md mx-auto studio-card rounded-3xl p-4 sm:p-5 space-y-4">
-      <div className="w-full aspect-square rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]">
-        {!imgError ? (
-          <img
-            src={card.imageUrl}
-            alt={`Ảnh chụp ${card.word}`}
-            referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-[16px]">
-            {card.word}
+    <div
+      className={`w-full mx-auto studio-card rounded-3xl p-4 sm:p-6 ${
+        compactLayout ? 'max-w-lg' : 'max-w-[920px]'
+      }`}
+    >
+      <div
+        className={
+          compactLayout
+            ? 'space-y-4'
+            : 'grid grid-cols-1 md:grid-cols-12 gap-5 md:gap-6 items-start'
+        }
+      >
+        <div className={compactLayout ? '' : 'md:col-span-5'}>
+          <div
+            className={`w-full ${
+              compactLayout ? 'aspect-[4/3]' : 'aspect-square'
+            } rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]`}
+          >
+            {!imgError ? (
+              <img
+                src={card.imageUrl}
+                alt={`Ảnh chụp ${card.word}`}
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-[16px]">
+                {card.word}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+        <div className={compactLayout ? 'space-y-4' : 'md:col-span-7 space-y-4'}>
 
       <div className="flex items-center justify-between gap-2 text-[13px] font-medium">
         <span
@@ -276,17 +296,28 @@ export function ResultCard({
           onClick={onStartAiConversation}
           className="duo-btn-surface w-full min-h-[48px] px-4 py-2.5 rounded-2xl text-[15px] font-semibold flex items-center justify-center gap-2.5 cursor-pointer"
         >
-          <img
-            src="/assets/mascot/lumi_avatar.jpg"
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            className="w-7 h-7 rounded-full object-cover shrink-0 border border-[#2563EB]/25"
-          />
+          <span className="w-8 h-8 rounded-xl bg-[#F7F7F5] dark:bg-[#0F172A] overflow-hidden flex items-center justify-center shrink-0">
+            <img
+              src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain scale-110 dark:hidden"
+            />
+            <img
+              src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-contain scale-110 hidden dark:block"
+            />
+          </span>
           <MessageCircle className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
           <span className="truncate">Trò chuyện cùng Lumi về &ldquo;{card.word}&rdquo;</span>
         </button>
       )}
+        </div>
+      </div>
     </div>
   );
 }

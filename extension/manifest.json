@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "LinguaLens eJOY - Từ điển & Video Song ngữ",
-  "version": "3.0.0",
-  "description": "Tra từ bôi đen trên mọi trang web, nghe phát âm Anh-Mỹ, dịch AI theo ngữ cảnh và đồng bộ 1 chạm về LinguaLens.",
+  "name": "Hualolend — Học Tiếng Anh Kiểu eJOY",
+  "version": "5.1.0",
+  "description": "Tra từ bôi đen tức thì, phụ đề song ngữ YouTube/Netflix/HTML5, dịch song ngữ trực tiếp trên web, tóm tắt AI và đồng bộ Sổ từ FSRS về Hualolend.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -10,7 +10,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "LinguaLens eJOY Dictionary",
+    "default_title": "Hualolend — Tra từ & Phụ đề song ngữ",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -26,10 +26,31 @@
     "https://*/*",
     "http://*/*"
   ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "icons/*.png"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
   "background": {
     "service_worker": "background.js"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": [
+        "yt_bridge.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
     {
       "matches": [
         "https://*/*",

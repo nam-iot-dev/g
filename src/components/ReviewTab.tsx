@@ -89,25 +89,25 @@ const RATING_BUTTONS: {
     grade: 'again',
     label: 'Chưa nhớ',
     style:
-      'border-[#E11D48]/30 bg-[#E11D48]/8 text-[#E11D48] hover:bg-[#E11D48]/14 dark:border-[#FB7185]/30 dark:bg-[#FB7185]/10 dark:text-[#FB7185]',
+      'border-[#E11D48]/40 border-b-[#BE123C]/55 bg-[#FFF1F2] text-[#BE123C] hover:bg-[#FFE4E6] dark:border-[#FB7185]/35 dark:border-b-[#E11D48]/60 dark:bg-[#271018] dark:text-[#FB7185]',
   },
   {
     grade: 'hard',
     label: 'Khó',
     style:
-      'border-[#D97706]/30 bg-[#D97706]/8 text-[#D97706] hover:bg-[#D97706]/14 dark:border-[#FBBF24]/30 dark:bg-[#FBBF24]/10 dark:text-[#FBBF24]',
+      'border-[#D97706]/40 border-b-[#B45309]/55 bg-[#FFFBEB] text-[#B45309] hover:bg-[#FEF3C7] dark:border-[#FBBF24]/35 dark:border-b-[#D97706]/60 dark:bg-[#291D0B] dark:text-[#FBBF24]',
   },
   {
     grade: 'good',
     label: 'Nhớ',
     style:
-      'border-[#2563EB]/30 bg-[#2563EB]/8 text-[#2563EB] hover:bg-[#1D4ED8]/14 dark:border-[#60A5FA]/30 dark:bg-[#60A5FA]/10 dark:text-[#60A5FA]',
+      'border-[#2563EB]/40 border-b-[#1D4ED8]/55 bg-[#EFF6FF] text-[#1D4ED8] hover:bg-[#DBEAFE] dark:border-[#60A5FA]/35 dark:border-b-[#2563EB]/60 dark:bg-[#172554] dark:text-[#93C5FD]',
   },
   {
     grade: 'easy',
     label: 'Dễ',
     style:
-      'border-[#059669]/30 bg-[#059669]/8 text-[#059669] hover:bg-[#059669]/14 dark:border-[#34D399]/30 dark:bg-[#34D399]/10 dark:text-[#34D399]',
+      'border-[#059669]/40 border-b-[#047857]/55 bg-[#ECFDF5] text-[#047857] hover:bg-[#D1FAE5] dark:border-[#34D399]/35 dark:border-b-[#059669]/60 dark:bg-[#0B221D] dark:text-[#34D399]',
   },
 ];
 
@@ -159,6 +159,7 @@ export function ReviewTab({
   const [typingRecallMode, setTypingRecallMode] = useState(false);
   const [recallInput, setRecallInput] = useState('');
   const [recallEval, setRecallEval] = useState<RecallTypingEvaluation | null>(null);
+  const [brokenImgIds, setBrokenImgIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (initialMode) {
@@ -298,7 +299,7 @@ export function ReviewTab({
     >
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="space-y-0.5">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#64748B] dark:text-[#94A3B8]">
+          <p className="text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
             Không gian luyện trí nhớ
           </p>
           <h1
@@ -319,7 +320,7 @@ export function ReviewTab({
       <div
         role="tablist"
         aria-label="Chế độ luyện tập và thống kê"
-        className="flex overflow-x-auto border-b border-[var(--border-hairline)] gap-1 sm:gap-2"
+        className="flex flex-wrap sm:flex-nowrap sm:overflow-x-auto border-b border-[var(--border-hairline)] gap-x-1 gap-y-0 sm:gap-2"
       >
         {MODE_TABS.map((item) => {
           const active = mode === item.id;
@@ -330,7 +331,7 @@ export function ReviewTab({
               role="tab"
               aria-selected={active}
               onClick={() => setMode(item.id)}
-              className={`min-h-[44px] px-3.5 py-2 text-[14px] sm:text-[15px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border-b-2 transition-colors ${
+              className={`min-h-[42px] px-2.5 sm:px-3.5 py-2 text-[13.5px] sm:text-[15px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border-b-2 transition-colors ${
                 active
                   ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA]'
                   : 'border-transparent text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
@@ -536,7 +537,7 @@ export function ReviewTab({
                   <button
                     type="button"
                     onClick={handleStartSession}
-                    className="min-h-[46px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+                    className="duo-btn-surface min-h-[46px] px-5 py-2.5 rounded-2xl text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-bold cursor-pointer"
                   >
                     Ôn tiếp ({summary.queue.length} thẻ)
                   </button>
@@ -547,28 +548,38 @@ export function ReviewTab({
             const totalInSession = completedCount + sessionQueue.length;
             const sessionPct = totalInSession > 0 ? Math.round((completedCount / totalInSession) * 100) : 0;
             return (
-              <div className="max-w-lg w-full mx-auto studio-card rounded-2xl p-5 sm:p-7 space-y-5">
+              <div className="max-w-lg w-full mx-auto studio-card rounded-3xl shadow-sm p-5 sm:p-7 space-y-5">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[13px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                  <div className="flex items-center justify-between text-[13px] font-bold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
                     <span>Tiến độ phiên ôn</span>
-                    <span className="text-[#2563EB] dark:text-[#60A5FA]">
+                    <span className="text-[#16A34A] dark:text-[#34D399]">
                       {completedCount}/{totalInSession} thẻ
                     </span>
                   </div>
-                  <div className="h-1.5 w-full rounded-full bg-[#F1F5F9] dark:bg-[#1E293B] overflow-hidden">
+                  <div className="h-3.5 w-full rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
                     <div
-                      className="h-full rounded-full bg-[#2563EB] dark:bg-[#60A5FA] transition-all duration-300"
-                      style={{ width: `${Math.max(4, sessionPct)}%` }}
-                    />
+                      className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300 relative overflow-hidden"
+                      style={{ width: `${Math.max(6, sessionPct)}%` }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-x-2 top-0.5 h-1 rounded-full bg-white/35"
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {activeCard.imageUrl && ((!audioFirstMode && !typingRecallMode) || isFlipped) ? (
-                  <div className="w-full aspect-square rounded-xl overflow-hidden bg-[#F1F5F9] dark:bg-[#1E293B] border border-[var(--border-hairline)]">
+                {activeCard.imageUrl &&
+                !brokenImgIds[activeCard.id] &&
+                ((!audioFirstMode && !typingRecallMode) || isFlipped) ? (
+                  <div className="w-full aspect-square rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#1E293B] border border-[var(--border-hairline)]">
                     <img
                       src={activeCard.imageUrl}
                       alt={`Hình minh họa từ ${activeCard.word}`}
                       referrerPolicy="no-referrer"
+                      onError={() =>
+                        setBrokenImgIds((prev) => ({ ...prev, [activeCard.id]: true }))
+                      }
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -591,7 +602,7 @@ export function ReviewTab({
                       className="py-2 space-y-4"
                     >
                       <div className="text-center space-y-1.5">
-                        <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#2563EB] dark:text-[#60A5FA]">
+                        <span className="text-[13px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
                           Chủ động gõ nhớ từ (Active Recall)
                         </span>
                         <p className="font-display-serif text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -635,7 +646,7 @@ export function ReviewTab({
                         />
                         <button
                           type="submit"
-                          className="duo-btn-green min-h-[46px] px-4 py-2 rounded-xl text-[14px] font-semibold cursor-pointer whitespace-nowrap"
+                          className="duo-btn-green min-h-[46px] px-4 py-2 rounded-2xl text-[14.5px] font-bold cursor-pointer whitespace-nowrap"
                         >
                           Kiểm tra
                         </button>
@@ -664,7 +675,7 @@ export function ReviewTab({
                       : activeCard.exampleEn || `Nghĩa: ${activeCard.meaningVi}`;
                     return (
                       <div className="py-3 text-center space-y-2.5">
-                        <span className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#2563EB] dark:text-[#60A5FA]">
+                        <span className="text-[13px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
                           Nhớ từ trong ngữ cảnh câu
                         </span>
                         <p className="font-display-serif text-[22px] font-bold leading-relaxed text-[#0F172A] dark:text-[#F1F5F9]">
@@ -689,7 +700,7 @@ export function ReviewTab({
                           playFlipSfx();
                           setIsFlipped(true);
                         }}
-                        className="duo-btn-blue min-h-[48px] w-full px-6 py-3 rounded-xl text-[15px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+                        className="duo-btn-blue min-h-[50px] w-full px-6 py-3 rounded-2xl text-[15.5px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <RotateCw className="w-4 h-4" aria-hidden="true" />
                         <span>Lật thẻ</span>
@@ -746,21 +757,21 @@ export function ReviewTab({
                         </p>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2.5 pt-2">
+                      <div className="grid grid-cols-2 gap-3 pt-2">
                         {RATING_BUTTONS.map((btn, idx) => (
                           <button
                             key={btn.grade}
                             type="button"
                             onClick={() => handleGrade(btn.grade)}
-                            className={`relative min-h-[56px] px-3 py-2 rounded-xl border flex flex-col items-center justify-center cursor-pointer transition-colors ${btn.style}`}
+                            className={`relative min-h-[60px] px-3 py-2.5 rounded-2xl border shadow-xs hover:-translate-y-0.5 active:translate-y-0 flex flex-col items-center justify-center cursor-pointer transition-all ${btn.style}`}
                           >
-                            <kbd className="hidden sm:inline-block absolute top-1.5 right-2 text-[11px] font-mono opacity-75">
+                            <kbd className="hidden sm:inline-block absolute top-1.5 right-2.5 text-[11px] font-mono opacity-65">
                               {idx + 1}
                             </kbd>
-                            <span className="text-[15px] font-semibold leading-tight">
+                            <span className="text-[15.5px] font-bold leading-tight">
                               {btn.label}
                             </span>
-                            <span className="text-[14px] opacity-85 tabular-nums leading-tight">
+                            <span className="text-[13.5px] font-semibold opacity-85 tabular-nums leading-tight mt-0.5">
                               {intervals[btn.grade]}
                             </span>
                           </button>
@@ -774,7 +785,7 @@ export function ReviewTab({
           })() : (
             <div className="grid grid-cols-1 lg:grid-cols-[1.1fr_0.9fr] gap-6 items-start pt-1">
               {/* Left Column: Editorial Flashcard Deck Launcher */}
-              <div className="studio-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
+              <div className="studio-card rounded-3xl shadow-sm p-6 sm:p-7 flex flex-col justify-between gap-6">
                 {summary.queue.length === 0 ? (
                   <div className="flex flex-col items-center justify-center text-center py-8 space-y-4">
                     <div className="w-14 h-14 rounded-2xl bg-[#059669]/10 dark:bg-[#34D399]/14 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
@@ -803,7 +814,7 @@ export function ReviewTab({
                   <>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
-                        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#2563EB] dark:text-[#60A5FA] uppercase tracking-[0.08em]">
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
                           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Ôn tập ngắt quãng FSRS</span>
                         </span>
@@ -829,7 +840,7 @@ export function ReviewTab({
                         />
                         <div className="rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] p-5 border border-[var(--border-hairline)] flex items-center justify-between gap-4">
                           <div className="min-w-0 space-y-1.5">
-                            <span className="text-[11px] font-semibold text-[#64748B] dark:text-[#94A3B8] uppercase tracking-[0.08em]">
+                            <span className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
                               Thẻ đầu tiên
                             </span>
                             <div className="flex flex-wrap items-center gap-2.5">
@@ -853,15 +864,21 @@ export function ReviewTab({
                             </p>
                           </div>
 
-                          {summary.queue[0].imageUrl ? (
+                          {summary.queue[0].imageUrl && !brokenImgIds[summary.queue[0].id] ? (
                             <img
                               src={summary.queue[0].imageUrl}
                               alt={summary.queue[0].word}
                               referrerPolicy="no-referrer"
-                              className="w-16 h-16 sm:w-20 sm:h-20 rounded-xl object-cover shrink-0 border border-[var(--border-hairline)]"
+                              onError={() =>
+                                setBrokenImgIds((prev) => ({
+                                  ...prev,
+                                  [summary.queue[0].id]: true,
+                                }))
+                              }
+                              className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover shrink-0 border border-[var(--border-hairline)]"
                             />
                           ) : (
-                            <div className="w-16 h-16 rounded-xl bg-[#2563EB]/8 dark:bg-[#3B82F6]/12 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+                            <div className="w-16 h-16 rounded-2xl bg-[#2563EB]/8 dark:bg-[#3B82F6]/12 text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
                               <BookOpen className="w-7 h-7" aria-hidden="true" />
                             </div>
                           )}
@@ -887,7 +904,7 @@ export function ReviewTab({
 
               {/* Right Column: Unified Telemetry Strip + Practice Row List */}
               <div className="flex flex-col gap-5">
-                <div className="studio-card rounded-2xl overflow-hidden">
+                <div className="studio-card rounded-3xl shadow-sm overflow-hidden">
                   <div className="px-5 py-4 border-b border-[var(--border-hairline)] flex items-center justify-between">
                     <h3 className="font-display-serif text-[18px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                       Tiến độ ghi nhớ trong sổ
@@ -922,7 +939,7 @@ export function ReviewTab({
                   </div>
                 </div>
 
-                <div className="studio-card rounded-2xl overflow-hidden">
+                <div className="studio-card rounded-3xl shadow-sm overflow-hidden">
                   <div className="px-5 py-4 border-b border-[var(--border-hairline)]">
                     <h3 className="font-display-serif text-[18px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                       Đổi gió luyện phản xạ nhanh

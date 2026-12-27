@@ -1209,3 +1209,79 @@ export function shouldAutoFetchNextChunk(params: {
   if (params.autoChunksLoadedCount >= cap) return false;
   return true;
 }
+
+const VIETNAMESE_SPECIFIC_DIACRITIC_RE =
+  /[ăâđêôơưĂÂĐÊÔƠƯạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/;
+const VIETNAMESE_ACCENTED_RE =
+  /[àáâãèéêìíòóôõùúýăđĩũơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+
+export function isLikelyVietnameseText(text: string): boolean {
+  const clean = text.trim();
+  if (!clean) return false;
+  if (VIETNAMESE_SPECIFIC_DIACRITIC_RE.test(clean)) return true;
+  const words = clean.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return false;
+  let accentedWordCount = 0;
+  for (const w of words) {
+    if (VIETNAMESE_ACCENTED_RE.test(w)) accentedWordCount += 1;
+  }
+  return accentedWordCount >= 2 && accentedWordCount / words.length >= 0.25;
+}
+
+export function detectSubtitleDirection(lines: string[]): 'en-to-vi' | 'vi-to-en' {
+  const nonEmpty = lines.map((l) => l.trim()).filter((l) => l.length >= 2);
+  if (nonEmpty.length === 0) return 'en-to-vi';
+  const sample = nonEmpty.slice(0, 24);
+  const viCount = sample.filter((line) => isLikelyVietnameseText(line)).length;
+  return viCount >= Math.max(1, Math.ceil(sample.length * 0.4)) ? 'vi-to-en' : 'en-to-vi';
+}
+
+export function isLikelyVietnameseCueSet(
+  cues: ReadonlyArray<{ en?: string; vi?: string }>,
+): boolean {
+  const enLines = cues
+    .map((c) => (typeof c.en === 'string' ? c.en.trim() : ''))
+    .filter((s) => s.length >= 2);
+  if (enLines.length === 0) return false;
+  return detectSubtitleDirection(enLines) === 'vi-to-en';
+}
+
+export function normalizeBilingualCues<T extends { en: string; vi?: string }>(
+  cues: T[],
+): { cues: T[]; swappedToVi: boolean } {
+  if (!Array.isArray(cues) || cues.length === 0) {
+    return { cues, swappedToVi: false };
+  }
+  if (!isLikelyVietnameseCueSet(cues)) {
+    return { cues, swappedToVi: false };
+  }
+  let changed = false;
+  const next = cues.map((cue) => {
+    const enTrim = (cue.en || '').trim();
+    const viTrim = (cue.vi || '').trim();
+    if (!enTrim) return cue;
+    const enIsVi = isLikelyVietnameseText(enTrim);
+    const viIsMissingOrSame = !viTrim || viTrim.toLowerCase() === enTrim.toLowerCase();
+    const viIsAlsoVi = Boolean(viTrim) && isLikelyVietnameseText(viTrim);
+    if (enIsVi && (viIsMissingOrSame || viIsAlsoVi)) {
+      changed = true;
+      return {
+        ...cue,
+        en: '',
+        vi: viIsMissingOrSame ? enTrim : viTrim,
+      };
+    }
+    if (enIsVi && viTrim && !viIsAlsoVi) {
+      // Previously inverted (English ended up in `vi`, Vietnamese in `en`)
+      changed = true;
+      return {
+        ...cue,
+        en: viTrim,
+        vi: enTrim,
+      };
+    }
+    return cue;
+  });
+  return { cues: changed ? next : cues, swappedToVi: changed };
+}
+

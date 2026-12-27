@@ -394,7 +394,7 @@ export function CardDetailView({
                 disabled={!onPrevCard}
                 onClick={onPrevCard}
                 aria-label="Mẫu Dex trước"
-                className="min-w-[38px] min-h-[38px] rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] disabled:opacity-35 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                className="min-w-[40px] min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] disabled:opacity-35 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -403,7 +403,7 @@ export function CardDetailView({
                 disabled={!onNextCard}
                 onClick={onNextCard}
                 aria-label="Mẫu Dex tiếp theo"
-                className="min-w-[38px] min-h-[38px] rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] disabled:opacity-35 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
+                className="min-w-[40px] min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] disabled:opacity-35 flex items-center justify-center cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -417,7 +417,7 @@ export function CardDetailView({
         <div
           role="tablist"
           aria-label="Chức năng Dex cho mẫu vật"
-          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-[#F1F5F9] dark:bg-[#111827] border border-[var(--border-hairline)]"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-3xl bg-[#F1F5F9] dark:bg-[#111827] border border-[var(--border-hairline)] shadow-xs"
         >
           <button
             type="button"
@@ -483,11 +483,11 @@ export function CardDetailView({
 
       {/* TAB 1: HỒ SƠ MẪU VẬT (Profile, Photo, Audio, Mic Check, Notes, Edit) */}
       {activeTab === 'profile' && (
-        <div className="max-w-3xl mx-auto studio-card p-5 space-y-5">
+        <div className="max-w-3xl mx-auto studio-card rounded-3xl shadow-sm p-5 sm:p-6 space-y-5">
           <div className={card.imageUrl ? 'grid grid-cols-1 md:grid-cols-12 gap-5 items-start' : ''}>
             {card.imageUrl ? (
               <div className="md:col-span-5">
-                <div className="w-full aspect-square rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]">
+                <div className="w-full aspect-square rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)] shadow-xs">
                   {!imgError ? (
                     <img
                       src={card.imageUrl}
@@ -558,14 +558,14 @@ export function CardDetailView({
                     <button
                       type="button"
                       onClick={handleSaveEdit}
-                      className="min-h-[44px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+                      className="duo-btn-blue min-h-[44px] px-5 py-2 rounded-2xl text-[15px] font-semibold cursor-pointer"
                     >
                       Lưu sửa
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsEditing(false)}
-                      className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[15px] font-medium cursor-pointer transition-colors"
+                      className="duo-btn-surface min-h-[44px] px-4 py-2 rounded-2xl text-[15px] font-medium cursor-pointer"
                     >
                       Hủy
                     </button>
@@ -810,21 +810,26 @@ export function CardDetailView({
 
             <div className="pt-3 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <img
-                  src="/assets/mascot/lumi_chat.jpg"
-                  alt="Linh vật Lumi"
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    e.currentTarget.src = '/assets/mascot/lumi_avatar.jpg';
-                  }}
-                  className="w-12 h-12 rounded-2xl object-cover shrink-0 border-2 border-[#2563EB]/25 bg-[#EFF6FF] dark:bg-[#1E293B]"
-                />
+                <span className="w-14 h-14 rounded-2xl overflow-hidden shrink-0 bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center">
+                  <img
+                    src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+                    alt="Linh vật Lumi"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain scale-105 dark:hidden"
+                  />
+                  <img
+                    src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+                    alt="Linh vật Lumi"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain scale-105 hidden dark:block"
+                  />
+                </span>
                 <div className="min-w-0">
                   <p className="text-[14px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                     Lumi gợi ý bước tiếp theo cho &ldquo;{card.word}&rdquo;
                   </p>
                   <p className="text-[13px] text-[#64748B] dark:text-[#94A3B8]">
-                    Chat song ngữ với Lumi, mở rộng AI hoặc xem clip thực tế trên eJoy.
+                    Chat song ngữ với Lumi, mở rộng AI hoặc xem clip thực tế trên Hualo Video.
                   </p>
                 </div>
               </div>
@@ -832,7 +837,7 @@ export function CardDetailView({
                 <button
                   type="button"
                   onClick={() => setActiveTab('lumi-chat')}
-                  className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="duo-btn-blue min-h-[42px] px-4 py-1.5 rounded-2xl text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" aria-hidden="true" />
                   <span>Nói chuyện với Lumi</span>
@@ -844,7 +849,7 @@ export function CardDetailView({
                     className="min-h-[40px] px-3.5 py-1.5 rounded-xl border border-[#7C3AED]/30 bg-[#7C3AED]/10 hover:bg-[#7C3AED]/16 text-[#6D28D9] dark:text-[#C4B5FD] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Film className="w-4 h-4" aria-hidden="true" />
-                    <span>Video eJoy</span>
+                    <span>Hualo Video</span>
                   </button>
                 )}
               </div>
@@ -856,7 +861,7 @@ export function CardDetailView({
       {/* TAB 2: ĐA NĂNG AI DEX (Word Family Evolution, Real-life Situations, Confusables, Fun Fact) */}
       {activeTab === 'ai-dex' && (
         <div className="max-w-3xl mx-auto space-y-4">
-          <div className="studio-card p-5 space-y-4">
+          <div className="studio-card rounded-3xl shadow-sm p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -890,7 +895,7 @@ export function CardDetailView({
                 <button
                   type="button"
                   onClick={() => void fetchDexDossier(true)}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold cursor-pointer"
+                  className="duo-btn-blue min-h-[44px] px-5 py-2 rounded-2xl text-[14px] font-semibold cursor-pointer"
                 >
                   Thử lại
                 </button>
@@ -990,10 +995,10 @@ export function CardDetailView({
                                       sourceTitle: `Tiến hóa từ ${card.word}`,
                                     });
                                   }}
-                                  className={`min-h-[36px] px-3 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
+                                  className={`min-h-[38px] px-3.5 rounded-xl text-[13px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
                                     alreadyCollected
                                       ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
-                                      : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white cursor-pointer'
+                                      : 'duo-btn-blue cursor-pointer'
                                   }`}
                                 >
                                   {alreadyCollected ? (
@@ -1125,7 +1130,7 @@ export function CardDetailView({
       {activeTab === 'drill' && (
         <div className="max-w-3xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Drill A: Listen & Type Example / Dictation */}
-          <div className="studio-card p-5 space-y-4">
+          <div className="studio-card rounded-3xl shadow-sm p-5 sm:p-6 space-y-4">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-display-serif text-[19px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -1142,7 +1147,7 @@ export function CardDetailView({
                     onError: onNoVoice,
                   })
                 }
-                className="min-h-[40px] px-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="duo-btn-blue min-h-[42px] px-3.5 rounded-2xl text-[14px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" aria-hidden="true" />
                 <span>Nghe câu</span>
@@ -1166,7 +1171,7 @@ export function CardDetailView({
                 type="button"
                 disabled={!dictationInput.trim()}
                 onClick={handleCheckDictation}
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-45 text-white text-[14px] font-semibold cursor-pointer"
+                className="duo-btn-blue min-h-[44px] px-5 py-2 rounded-2xl disabled:opacity-45 text-[14px] font-semibold cursor-pointer"
               >
                 Kiểm tra chính tả
               </button>
@@ -1207,7 +1212,7 @@ export function CardDetailView({
           </div>
 
           {/* Drill B: Write Your Own Sentence & Get AI Native Upgrade */}
-          <div className="studio-card p-5 space-y-4">
+          <div className="studio-card rounded-3xl shadow-sm p-5 sm:p-6 space-y-4">
             <div>
               <h2 className="font-display-serif text-[19px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
                 Tự đặt câu với &ldquo;{card.word}&rdquo;
@@ -1233,7 +1238,7 @@ export function CardDetailView({
               type="button"
               disabled={sentenceInput.trim().length < 4 || sentenceLoading}
               onClick={() => void handleCheckSentenceWithAi()}
-              className="min-h-[42px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-45 text-white text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="duo-btn-blue min-h-[44px] px-5 py-2 rounded-2xl disabled:opacity-45 text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
             >
               {sentenceLoading ? (
                 <>
@@ -1297,7 +1302,7 @@ export function CardDetailView({
           aria-labelledby="confirm-delete-title"
           className="fixed inset-0 z-50 bg-[#0F172A]/50 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-sm rounded-2xl bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] p-5 space-y-4 shadow-xl">
+          <div className="w-full max-w-sm rounded-3xl bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] p-6 space-y-4 shadow-xl">
             <h2
               id="confirm-delete-title"
               className="font-display-serif text-[20px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
@@ -1311,7 +1316,7 @@ export function CardDetailView({
               <button
                 type="button"
                 onClick={() => setConfirmOpen(false)}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]"
+                className="duo-btn-surface min-h-[44px] px-4 py-2 rounded-2xl text-[15px] font-medium cursor-pointer"
               >
                 Hủy
               </button>
@@ -1321,7 +1326,7 @@ export function CardDetailView({
                   setConfirmOpen(false);
                   onDelete(card.id);
                 }}
-                className="min-h-[44px] px-5 py-2 rounded-xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-[15px] font-semibold cursor-pointer"
+                className="duo-btn-red min-h-[44px] px-5 py-2 rounded-2xl text-[15px] font-semibold cursor-pointer"
               >
                 Xóa
               </button>

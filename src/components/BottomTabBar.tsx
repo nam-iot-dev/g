@@ -4,17 +4,16 @@ import {
   ChevronDown,
   Cloud,
   CloudOff,
-  Compass,
   Film,
   LogIn,
   LogOut,
   Moon,
-  Presentation,
   Settings,
   Sun,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DailyGoal, TabId, ThemeMode } from '../types/card';
+import type { AppRoute } from '../utils/router';
 import { PWAInstallButton } from './PWAInstallButton';
 
 export interface AuthUserSummary {
@@ -26,9 +25,10 @@ export interface AuthUserSummary {
 
 interface BottomTabBarProps {
   activeTab: TabId;
+  activeRoute?: AppRoute;
   onSelectTab: (tab: TabId) => void;
+  onNavigateRoute?: (route: AppRoute) => void;
   onOpenSavedWords?: () => void;
-  onOpenPitchSlide?: () => void;
   authUser?: AuthUserSummary | null;
   authBusy?: boolean;
   onSignInGoogle?: () => void;
@@ -42,48 +42,52 @@ interface BottomTabBarProps {
   onNotifyInfo?: (text: string) => void;
 }
 
-const MOBILE_TABS: { id: TabId; label: string; icon: typeof Camera }[] = [
-  { id: 'capture', label: 'Camera Dex', icon: Camera },
-  { id: 'video', label: 'Video eJOY', icon: Film },
-  { id: 'learn', label: 'Lộ trình', icon: Compass },
-  { id: 'deck', label: 'Sổ từ', icon: BookMarked },
+const MOBILE_TABS: { route: AppRoute; label: string; icon: typeof Camera }[] = [
+  { route: 'camera', label: 'Camera', icon: Camera },
+  { route: 'video', label: 'Video', icon: Film },
+  { route: 'wordbooks', label: 'Bộ sưu tập', icon: BookMarked },
 ];
 
-const DESKTOP_TABS: { id: TabId; label: string; icon: typeof Camera }[] = [
-  { id: 'capture', label: 'Camera Dex', icon: Camera },
-  { id: 'video', label: 'Video eJOY', icon: Film },
-  { id: 'learn', label: 'Lộ trình', icon: Compass },
-  { id: 'deck', label: 'Sổ từ', icon: BookMarked },
+const DESKTOP_TABS: { route: AppRoute; label: string; icon: typeof Camera }[] = [
+  { route: 'camera', label: 'Camera', icon: Camera },
+  { route: 'video', label: 'Video', icon: Film },
+  { route: 'wordbooks', label: 'Bộ sưu tập', icon: BookMarked },
 ];
 
 function BrandMark() {
+  const [failed, setFailed] = useState(false);
   return (
-    <svg
-      width="32"
-      height="32"
-      viewBox="0 0 36 36"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0"
-    >
-      <rect width="36" height="36" rx="10" fill="#2563EB" />
-      <path
-        d="M9 13V10C9 9.45 9.45 9 10 9H13M23 9H26C26.55 9 27 9.45 27 10V13M27 23V26C27 26.55 26.55 27 26 27H23M13 27H10C9.45 27 9 26.55 9 26V23"
-        stroke="white"
-        strokeOpacity="0.65"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-      />
-      <path d="M15.2 13.5L22.8 18L15.2 22.5V13.5Z" fill="white" />
-    </svg>
+    <span className="w-9 h-9 rounded-xl overflow-hidden bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center shrink-0">
+      {!failed ? (
+        <>
+          <img
+            src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+            alt="Linh vật Lumi"
+            referrerPolicy="no-referrer"
+            onError={() => setFailed(true)}
+            className="w-full h-full object-contain scale-110 dark:hidden"
+          />
+          <img
+            src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+            alt="Linh vật Lumi"
+            referrerPolicy="no-referrer"
+            onError={() => setFailed(true)}
+            className="w-full h-full object-contain scale-110 hidden dark:block"
+          />
+        </>
+      ) : (
+        <span className="text-[15px] font-bold text-[#2563EB] dark:text-[#60A5FA]">L</span>
+      )}
+    </span>
   );
 }
 
 export function BottomTabBar({
   activeTab,
+  activeRoute,
   onSelectTab,
+  onNavigateRoute,
   onOpenSavedWords,
-  onOpenPitchSlide,
   authUser,
   authBusy = false,
   onSignInGoogle,
@@ -96,8 +100,36 @@ export function BottomTabBar({
   onToggleTheme,
   onNotifyInfo,
 }: BottomTabBarProps) {
+  const currentRoute: AppRoute =
+    activeRoute ||
+    (activeTab === 'capture'
+      ? 'camera'
+      : activeTab === 'video'
+        ? 'video'
+        : activeTab === 'deck'
+          ? 'wordbooks'
+          : activeTab === 'learn'
+            ? 'learn'
+            : 'settings');
+
+  const navigate = (route: AppRoute) => {
+    if (onNavigateRoute) {
+      onNavigateRoute(route);
+      return;
+    }
+    if (route === 'camera') onSelectTab('capture');
+    else if (route === 'video') onSelectTab('video');
+    else if (route === 'wordbooks' || route === 'review') onSelectTab('deck');
+    else if (route === 'learn') onSelectTab('learn');
+    else if (route === 'settings') onSelectTab('settings');
+  };
   const [accountOpen, setAccountOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const accountPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [authUser?.photoURL]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -130,15 +162,15 @@ export function BottomTabBar({
 
   return (
     <>
-      {/* Mobile compact sticky top header (consumer App Store style) */}
-      <header className="md:hidden sticky top-0 z-30 h-12 px-3 bg-white/95 dark:bg-[#090D16]/95 backdrop-blur-md border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+      {/* Mobile compact sticky top header */}
+      <header className="md:hidden sticky top-0 z-30 h-[54px] pt-[env(safe-area-inset-top)] px-3.5 bg-[#F3F2EC]/88 dark:bg-[#070A12]/86 backdrop-blur-xl border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 box-content">
         <button
           type="button"
-          onClick={() => onSelectTab('capture')}
-          className="min-h-[44px] flex items-center gap-2 font-[family-name:var(--font-display)] text-[17px] font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] whitespace-nowrap shrink-0 cursor-pointer"
+          onClick={() => navigate('home')}
+          className="min-h-[44px] flex items-center gap-2 font-[family-name:var(--font-display)] text-[17px] font-bold tracking-tight text-[#0B1220] dark:text-[#F4F7FB] whitespace-nowrap shrink-0 cursor-pointer"
         >
           <BrandMark />
-          <span>LinguaLens</span>
+          <span>Hualolend</span>
         </button>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -147,7 +179,7 @@ export function BottomTabBar({
               type="button"
               onClick={onOpenSavedWords}
               aria-label="Mở từ vựng đã lưu"
-              className="min-h-[36px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[12px] font-bold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              className="min-h-[40px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-white/80 dark:bg-[#0F1523]/80 hover:border-[#2563EB]/45 text-[#0B1220] dark:text-[#F4F7FB] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
             >
               <BookMarked className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
               <span className="tabular-nums">{deckCount} từ</span>
@@ -158,12 +190,12 @@ export function BottomTabBar({
             type="button"
             onClick={onToggleTheme}
             aria-label={isDark ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang chế độ Tối'}
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white cursor-pointer transition-colors"
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white hover:bg-[#0F172A]/[0.05] dark:hover:bg-white/[0.08] cursor-pointer transition-colors"
           >
             {isDark ? (
-              <Sun className="w-[17px] h-[17px] text-[#FBBF24]" aria-hidden="true" />
+              <Sun className="w-[18px] h-[18px] text-[#FBBF24]" aria-hidden="true" />
             ) : (
-              <Moon className="w-[17px] h-[17px]" aria-hidden="true" />
+              <Moon className="w-[18px] h-[18px]" aria-hidden="true" />
             )}
           </button>
 
@@ -172,10 +204,10 @@ export function BottomTabBar({
             onClick={() => onSelectTab(activeTab === 'settings' ? 'capture' : 'settings')}
             aria-label="Cài đặt"
             aria-current={activeTab === 'settings' ? 'page' : undefined}
-            className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl cursor-pointer transition-colors ${
+            className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl cursor-pointer transition-colors ${
               activeTab === 'settings'
-                ? 'text-[#2563EB] dark:text-[#60A5FA] bg-[#2563EB]/10 dark:bg-[#3B82F6]/15'
-                : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
+                ? 'text-[#2563EB] dark:text-[#60A5FA] bg-[#2563EB]/10 dark:bg-[#60A5FA]/15'
+                : 'text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white hover:bg-[#0F172A]/[0.05] dark:hover:bg-white/[0.08]'
             }`}
           >
             <Settings className="w-[18px] h-[18px]" aria-hidden="true" />
@@ -183,36 +215,38 @@ export function BottomTabBar({
         </div>
       </header>
 
-      {/* Mobile bottom tab bar */}
+      {/* Mobile bottom tab dock */}
       <nav
         aria-label="Điều hướng chính"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-[#111827]/95 backdrop-blur-md border-t border-[var(--border-hairline)] pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FAF9F5]/92 dark:bg-[#0B101D]/90 backdrop-blur-xl border-t border-[var(--border-hairline)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(15,23,42,0.07)] dark:shadow-[0_-8px_28px_rgba(0,0,0,0.45)]"
       >
-        <div className="grid grid-cols-4 h-[60px] px-1.5 py-1 gap-1">
+        <div className="grid grid-cols-3 h-[64px] px-2 py-1.5 gap-1">
           {MOBILE_TABS.map((tab) => {
             const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            const showDueBadge = tab.id === 'deck' && dueCount > 0;
+            const isActive =
+              currentRoute === tab.route ||
+              (tab.route === 'wordbooks' && currentRoute === 'review');
+            const showDueBadge = tab.route === 'wordbooks' && dueCount > 0;
             return (
               <button
-                key={tab.id}
+                key={tab.route}
                 type="button"
-                onClick={() => onSelectTab(tab.id)}
+                onClick={() => navigate(tab.route)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`relative min-h-[46px] min-w-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 px-1 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2563EB] ${
+                className={`relative min-h-[48px] min-w-[44px] rounded-2xl flex flex-col items-center justify-center gap-1 px-1 transition-all cursor-pointer active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2563EB] ${
                   isActive
-                    ? 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] font-bold'
-                    : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white font-medium'
+                    ? 'bg-[#2563EB]/[0.09] dark:bg-[#60A5FA]/[0.14] text-[#2563EB] dark:text-[#60A5FA] font-semibold'
+                    : 'text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white font-medium'
                 }`}
               >
                 <span className="relative inline-flex">
                   <Icon
-                    className="w-[19px] h-[19px] shrink-0"
-                    strokeWidth={isActive ? 2.4 : 1.8}
+                    className="w-[20px] h-[20px] shrink-0"
+                    strokeWidth={isActive ? 2.3 : 1.75}
                     aria-hidden="true"
                   />
                   {showDueBadge && (
-                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E11D48] text-white text-[10px] font-bold leading-4 text-center tabular-nums">
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E11D48] text-white text-[10px] font-bold leading-[17px] text-center tabular-nums ring-2 ring-white dark:ring-[#0B101D]">
                       {dueCount > 99 ? '99+' : dueCount}
                     </span>
                   )}
@@ -224,87 +258,78 @@ export function BottomTabBar({
         </div>
       </nav>
 
-      {/* Desktop 3-Zone Clean Sticky Studio Top Navigation */}
-      <header className="hidden md:block sticky top-0 z-30 w-full bg-white/90 dark:bg-[#090D16]/90 backdrop-blur-md border-b border-[var(--border-hairline)]">
-        <div className="max-w-[1360px] mx-auto h-15 px-6 lg:px-8 flex items-center justify-between gap-6">
+      {/* Desktop 3-Zone Frosted Studio Top Navigation */}
+      <header className="hidden md:block sticky top-0 z-30 w-full bg-[#F3F3F0]/90 dark:bg-[#070A12]/88 backdrop-blur-xl border-b border-[var(--border-hairline)]">
+        <div className="max-w-[1360px] mx-auto h-16 px-6 lg:px-8 flex items-center justify-between gap-8">
           {/* Zone 1: Brand */}
           <button
             type="button"
-            onClick={() => onSelectTab('capture')}
+            onClick={() => navigate('home')}
             className="flex items-center gap-2.5 shrink-0 cursor-pointer group"
           >
             <BrandMark />
-            <span className="font-[family-name:var(--font-display)] text-[20px] font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9] whitespace-nowrap">
-              LinguaLens
+            <span className="font-[family-name:var(--font-display)] text-[20px] font-bold tracking-[-0.03em] text-[#0B1220] dark:text-[#F4F7FB] whitespace-nowrap">
+              Hualolend
             </span>
           </button>
 
-          {/* Zone 2: Crisp Nav Links */}
+          {/* Zone 2: Clean Text Navigation Links */}
           <nav
             aria-label="Điều hướng máy tính"
-            className="flex items-stretch h-15 gap-1 lg:gap-1.5 min-w-0"
+            className="flex items-center gap-8 min-w-0"
           >
             {DESKTOP_TABS.map((tab) => {
-              const isActive = activeTab === tab.id;
-              const showDueBadge = tab.id === 'deck' && dueCount > 0;
+              const Icon = tab.icon;
+              const isActive =
+                currentRoute === tab.route ||
+                (tab.route === 'wordbooks' && currentRoute === 'review');
+              const showDueBadge = tab.route === 'wordbooks' && dueCount > 0;
               return (
                 <button
-                  key={tab.id}
+                  key={tab.route}
                   type="button"
-                  onClick={() => onSelectTab(tab.id)}
+                  onClick={() => navigate(tab.route)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative px-2.5 lg:px-3.5 text-[14px] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
+                  className={`relative h-16 px-1 text-[14.5px] inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 focus-visible:outline-2 focus-visible:outline-[#2563EB] ${
                     isActive
-                      ? 'text-[#2563EB] dark:text-[#60A5FA] font-semibold'
-                      : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white font-medium'
+                      ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#0B1220] dark:text-white font-semibold'
+                      : 'border-transparent text-[#566074] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white font-medium'
                   }`}
                 >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'opacity-60'
+                    }`}
+                    strokeWidth={isActive ? 2.1 : 1.75}
+                    aria-hidden="true"
+                  />
                   <span>{tab.label}</span>
                   {showDueBadge && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#E11D48] text-white text-[11px] font-bold leading-none tabular-nums">
-                      {dueCount > 99 ? '99+' : dueCount}
+                    <span className="text-[12px] font-medium text-[#566074] dark:text-[#93A1B8] tabular-nums">
+                      ({dueCount > 99 ? '99+' : dueCount})
                     </span>
-                  )}
-                  {isActive && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-0 left-2.5 right-2.5 h-[2px] bg-[#2563EB] dark:bg-[#60A5FA] rounded-full"
-                    />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Saved Words, Slide & Account Popover */}
+          {/* Zone 3: Single Clean Account & Theme Control */}
           <div className="flex items-center gap-2 shrink-0">
-            {onOpenSavedWords && (
-              <button
-                type="button"
-                onClick={onOpenSavedWords}
-                className="min-h-[36px] px-3 rounded-lg border border-[var(--border-hairline)] bg-white dark:bg-[#111827] hover:border-[#2563EB]/50 text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
-              >
-                <BookMarked className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
-                <span>Từ đã lưu</span>
-                <span className="text-[12px] font-bold tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
-                  {deckCount}
-                </span>
-              </button>
-            )}
-
-            <div ref={accountPopoverRef} className="relative pl-1">
+            <div ref={accountPopoverRef} className="relative">
               <button
                 type="button"
                 onClick={() => setAccountOpen((v) => !v)}
                 aria-expanded={accountOpen}
                 aria-label="Tài khoản, tiến độ và cài đặt"
-                className="min-h-[36px] pl-1.5 pr-2.5 rounded-full border border-[var(--border-hairline)] bg-white dark:bg-[#111827] hover:border-[#2563EB]/45 dark:hover:border-[#60A5FA]/45 flex items-center gap-2 cursor-pointer transition-colors"
+                className="min-h-[40px] pl-1.5 pr-3 rounded-full border border-transparent hover:border-[var(--border-hairline)] bg-transparent hover:bg-white/80 dark:hover:bg-[#111827] flex items-center gap-2 cursor-pointer transition-colors"
               >
-                {authUser?.photoURL ? (
+                {authUser?.photoURL && !avatarFailed ? (
                   <img
                     src={authUser.photoURL}
                     alt={firstDisplayName}
-                    className="w-6 h-6 rounded-full object-cover shrink-0"
+                    onError={() => setAvatarFailed(true)}
+                    className="w-7 h-7 rounded-full object-cover shrink-0"
                     referrerPolicy="no-referrer"
                   />
                 ) : (
@@ -345,13 +370,13 @@ export function BottomTabBar({
               </button>
 
               {accountOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-[var(--border-hairline)] bg-white dark:bg-[#111827] shadow-xl p-4 space-y-3.5 z-50">
+                <div className="absolute right-0 mt-2 w-72 rounded-3xl border border-[var(--border-hairline)] bg-white dark:bg-[#111827] shadow-xl p-4 space-y-3.5 z-50">
                   <div className="space-y-2 pb-3 border-b border-[var(--border-hairline)]">
                     {authUser ? (
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-[14px] font-semibold text-[#0F172A] dark:text-white truncate">
-                            {authUser.displayName || 'Học viên LinguaLens'}
+                            {authUser.displayName || 'Học viên Hualolend'}
                           </p>
                           <p className="text-[12px] text-[#64748B] dark:text-[#94A3B8] truncate">
                             {authUser.email}
@@ -381,7 +406,7 @@ export function BottomTabBar({
                               onSignInGoogle();
                               setAccountOpen(false);
                             }}
-                            className="w-full min-h-[38px] px-3 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-60"
+                            className="duo-btn-blue w-full min-h-[42px] px-3.5 rounded-2xl text-[13px] font-semibold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                           >
                             <LogIn className="w-4 h-4 shrink-0" aria-hidden="true" />
                             <span>{authBusy ? 'Đang đăng nhập...' : 'Đăng nhập Google'}</span>
@@ -396,19 +421,6 @@ export function BottomTabBar({
                       <div className="pb-1">
                         <PWAInstallButton compact onNotifyInfo={onNotifyInfo} />
                       </div>
-                    )}
-                    {onOpenPitchSlide && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onOpenPitchSlide();
-                          setAccountOpen(false);
-                        }}
-                        className="w-full min-h-[38px] px-3 rounded-xl hover:bg-[#EFF6FF] dark:hover:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] text-[13px] font-semibold flex items-center gap-2 cursor-pointer transition-colors"
-                      >
-                        <Presentation className="w-4 h-4 shrink-0" aria-hidden="true" />
-                        <span>Slide P-Innovation 2027 (PDF)</span>
-                      </button>
                     )}
 
                     <button

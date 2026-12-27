@@ -314,14 +314,14 @@ export function InteractiveLessonModal({
             <button
               type="button"
               onClick={onGoToReviewForHearts}
-              className="min-h-[48px] w-full px-5 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[16px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[48px] w-full px-5 py-3 rounded-2xl duo-btn-blue text-[16px] font-bold cursor-pointer"
             >
               Ôn Sổ từ để hồi +1 Tim
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[48px] w-full px-5 py-3 rounded-2xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] text-[15px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[48px] w-full px-5 py-3 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
             >
               Thoát bài học
             </button>
@@ -341,13 +341,20 @@ export function InteractiveLessonModal({
         className="fixed inset-0 z-50 bg-[#F8FAFC] dark:bg-[#090D16] flex flex-col items-center justify-center p-6"
       >
         <div className="max-w-md w-full studio-card rounded-3xl border-[#16A34A]/35 p-6 space-y-6 text-center shadow-xl">
-          <div className="relative w-24 h-24 mx-auto">
+          <div className="relative w-32 h-32 mx-auto rounded-3xl bg-[#F7F7F5] dark:bg-[#0F172A] flex items-center justify-center">
             <img
-              src="/assets/mascot/lumi_avatar.jpg"
+              src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
               alt="Lumi chúc mừng hoàn thành bài học"
-              className="w-24 h-24 rounded-3xl object-cover border-4 border-[#16A34A]/35 shadow-lg animate-combo-pop"
+              referrerPolicy="no-referrer"
+              className="w-28 h-28 object-contain animate-soft-float dark:hidden"
             />
-            <span className="absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-[#F59E0B] text-white border-2 border-white flex items-center justify-center shadow">
+            <img
+              src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+              alt="Lumi chúc mừng hoàn thành bài học"
+              referrerPolicy="no-referrer"
+              className="w-28 h-28 object-contain animate-soft-float hidden dark:block"
+            />
+            <span className="absolute -bottom-2 -right-2 w-9 h-9 rounded-full bg-[#F59E0B] text-white border-2 border-white dark:border-[#0F172A] flex items-center justify-center shadow">
               <Trophy className="w-4 h-4" aria-hidden="true" />
             </span>
           </div>
@@ -416,11 +423,16 @@ export function InteractiveLessonModal({
           <X className="w-6 h-6" aria-hidden="true" />
         </button>
 
-        <div className="flex-1 h-2.5 rounded-full bg-[#F1F5F9] dark:bg-[#1F2937] overflow-hidden">
+        <div className="flex-1 h-4 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
           <div
-            className="h-full bg-[#059669] dark:bg-[#34D399] transition-all duration-300 rounded-full"
+            className="h-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300 rounded-full relative overflow-hidden"
             style={{ width: `${Math.max(8, progressPct)}%` }}
-          />
+          >
+            <span
+              aria-hidden="true"
+              className="absolute inset-x-2 top-0.5 h-1 rounded-full bg-white/35"
+            />
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 text-[16px] font-bold text-[#E11D48] dark:text-[#FB7185] tabular-nums shrink-0 px-2">
@@ -435,16 +447,17 @@ export function InteractiveLessonModal({
           {/* Type 1: Vocab Intro Card */}
           {current.type === 'intro' && (
             <div className="space-y-4">
-              <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[#2563EB] dark:text-[#60A5FA]">
+              <p className="text-[13px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
                 Từ vựng mới · {current.partOfSpeech}
               </p>
 
-              <div className="studio-card overflow-hidden">
+              <div className="studio-card rounded-3xl shadow-sm overflow-hidden">
                 {current.imageUrl && (
                   <div className="w-full h-44 sm:h-52 bg-[#F1F5F9] dark:bg-[#0F172A] overflow-hidden">
                     <img
                       src={current.imageUrl}
                       alt={current.word}
+                      referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
                   </div>
@@ -466,7 +479,7 @@ export function InteractiveLessonModal({
                         type="button"
                         onClick={() => speakEnglishWord(current.word, baseRate, { onError: onNoVoice })}
                         aria-label={`Nghe từ ${current.word}`}
-                        className="min-w-[44px] min-h-[44px] px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white inline-flex items-center gap-1.5 text-[15px] font-semibold cursor-pointer transition-colors"
+                        className="min-w-[44px] min-h-[44px] px-4 rounded-2xl duo-btn-blue inline-flex items-center gap-1.5 text-[15px] font-bold cursor-pointer"
                       >
                         <Volume2 className="w-5 h-5" aria-hidden="true" />
                         <span>Nghe</span>
@@ -476,9 +489,9 @@ export function InteractiveLessonModal({
                         type="button"
                         onClick={() => speakEnglishWord(current.word, 0.65, { onError: onNoVoice })}
                         aria-label={`Nghe chậm từ ${current.word}`}
-                        className="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer"
+                        className="min-w-[44px] min-h-[44px] px-3 rounded-2xl duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer"
                       >
-                        <Snail className="w-5 h-5" aria-hidden="true" />
+                        <Snail className="w-5 h-5 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -575,7 +588,7 @@ export function InteractiveLessonModal({
                     playTapSfx();
                     speakEnglishWord(current.audioTextEn, baseRate, { onError: onNoVoice });
                   }}
-                  className="min-h-[54px] px-6 py-3 rounded-2xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[16px] font-semibold inline-flex items-center gap-2.5 cursor-pointer transition-colors"
+                  className="min-h-[54px] px-6 py-3 rounded-2xl duo-btn-blue text-[16px] font-bold inline-flex items-center gap-2.5 cursor-pointer"
                 >
                   <Volume2 className="w-5 h-5" aria-hidden="true" />
                   <span>Nghe câu tiếng Anh</span>
@@ -588,26 +601,26 @@ export function InteractiveLessonModal({
                     speakEnglishWord(current.audioTextEn, 0.65, { onError: onNoVoice });
                   }}
                   aria-label="Nghe chậm"
-                  className="min-h-[54px] px-4 py-3 rounded-2xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center gap-2 text-[15px] font-semibold cursor-pointer"
+                  className="min-h-[54px] px-4 py-3 rounded-2xl duo-btn-surface inline-flex items-center gap-2 text-[15px] font-bold cursor-pointer"
                 >
                   <Snail className="w-5 h-5 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
                   <span>Chậm</span>
                 </button>
               </div>
 
-              <div className="space-y-2.5 pt-2">
+              <div className="space-y-3 pt-2">
                 {current.options.map((opt, idx) => {
                   const selected = selectedOption === idx;
                   let cls =
-                    'border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB]';
+                    'border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB]/60';
                   if (checkStatus !== 'idle') {
                     if (idx === current.correctIndex) {
-                      cls = 'border-[#059669] bg-[#059669]/10';
+                      cls = 'border-[#16A34A] border-b-[#15803D] bg-[#ECFDF5] dark:bg-[#0B221D] text-[#059669] dark:text-[#34D399]';
                     } else if (selected) {
-                      cls = 'border-[#E11D48] bg-[#E11D48]/10';
+                      cls = 'border-[#E11D48] border-b-[#BE123C] bg-[#FFF1F2] dark:bg-[#271018] text-[#E11D48] dark:text-[#FB7185]';
                     }
                   } else if (selected) {
-                    cls = 'border-[#2563EB] bg-[#2563EB]/8 dark:bg-[#2563EB]/15';
+                    cls = 'border-[#2563EB] border-b-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
                   }
 
                   return (
@@ -619,7 +632,7 @@ export function InteractiveLessonModal({
                         playTapSfx();
                         setSelectedOption(idx);
                       }}
-                      className={`w-full min-h-[54px] px-4 py-3 rounded-2xl border-2 text-left text-[16px] font-medium text-[#0F172A] dark:text-[#F1F5F9] transition-colors cursor-pointer ${cls}`}
+                      className={`w-full min-h-[56px] px-4 py-3 rounded-2xl border-2 border-b-4 active:translate-y-[2px] active:border-b-2 text-left text-[16px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] transition-all cursor-pointer disabled:cursor-default ${cls}`}
                     >
                       {opt}
                     </button>
@@ -636,8 +649,8 @@ export function InteractiveLessonModal({
                 {current.promptVi}
               </h2>
 
-              <div className="studio-card p-4">
-                <p className="text-[18px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+              <div className="studio-card rounded-3xl shadow-xs p-5">
+                <p className="text-[19px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
                   &ldquo;{current.targetHint}&rdquo;
                 </p>
               </div>
@@ -646,15 +659,15 @@ export function InteractiveLessonModal({
                 {current.options.map((opt, idx) => {
                   const selected = selectedOption === idx;
                   let cls =
-                    'border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB]';
+                    'border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB]/60';
                   if (checkStatus !== 'idle') {
                     if (idx === current.correctIndex) {
-                      cls = 'border-[#059669] bg-[#059669]/10';
+                      cls = 'border-[#16A34A] border-b-[#15803D] bg-[#ECFDF5] dark:bg-[#0B221D] text-[#059669] dark:text-[#34D399]';
                     } else if (selected) {
-                      cls = 'border-[#E11D48] bg-[#E11D48]/10';
+                      cls = 'border-[#E11D48] border-b-[#BE123C] bg-[#FFF1F2] dark:bg-[#271018] text-[#E11D48] dark:text-[#FB7185]';
                     }
                   } else if (selected) {
-                    cls = 'border-[#2563EB] bg-[#2563EB]/8 dark:bg-[#2563EB]/15';
+                    cls = 'border-[#2563EB] border-b-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]';
                   }
 
                   return (
@@ -667,7 +680,7 @@ export function InteractiveLessonModal({
                         setSelectedOption(idx);
                         speakEnglishWord(opt, baseRate, { onError: () => undefined });
                       }}
-                      className={`min-h-[56px] px-4 py-3 rounded-2xl border-2 text-center text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9] transition-colors cursor-pointer ${cls}`}
+                      className={`min-h-[60px] px-4 py-3 rounded-2xl border-2 border-b-4 active:translate-y-[2px] active:border-b-2 text-center text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9] transition-all cursor-pointer disabled:cursor-default ${cls}`}
                     >
                       {opt}
                     </button>
@@ -697,7 +710,7 @@ export function InteractiveLessonModal({
               </div>
 
               {/* Answer Drop Tray */}
-              <div className="min-h-[76px] p-3.5 rounded-2xl border-2 border-dashed border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] flex flex-wrap gap-2 items-center">
+              <div className="min-h-[80px] p-4 rounded-3xl border-2 border-dashed border-[#CBD5E1] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#0F172A] flex flex-wrap gap-2.5 items-center">
                 {pickedTiles.length === 0 ? (
                   <span className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">
                     Chạm vào các thẻ từ bên dưới theo đúng thứ tự...
@@ -712,7 +725,7 @@ export function InteractiveLessonModal({
                         playTapSfx();
                         setPickedTileIds((prev) => prev.filter((id) => id !== tile.id));
                       }}
-                      className="min-h-[42px] px-4 py-2 rounded-xl border-2 border-[#2563EB] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-semibold cursor-pointer"
+                      className="min-h-[44px] px-4 py-2 rounded-2xl border-2 border-b-4 border-[#2563EB] border-b-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD] text-[15px] font-bold active:translate-y-[2px] active:border-b-2 transition-all cursor-pointer disabled:cursor-default"
                     >
                       {tile.text}
                     </button>
@@ -732,7 +745,7 @@ export function InteractiveLessonModal({
                       setPickedTileIds((prev) => [...prev, tile.id]);
                       speakEnglishWord(tile.text, baseRate, { onError: () => undefined });
                     }}
-                    className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:border-[#2563EB] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-semibold cursor-pointer transition-colors"
+                    className="min-h-[44px] px-4 py-2 rounded-2xl duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-bold cursor-pointer disabled:opacity-40"
                   >
                     {tile.text}
                   </button>
@@ -748,7 +761,7 @@ export function InteractiveLessonModal({
                 {current.promptVi}
               </h2>
 
-              <div className="studio-card p-5 space-y-4">
+              <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
                 <p className="text-[19px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] leading-relaxed">
                   {current.beforeEn}{' '}
                   <span className="inline-block min-w-[100px] border-b-2 border-[#2563EB] text-center text-[#2563EB] dark:text-[#60A5FA] px-2">
@@ -802,7 +815,7 @@ export function InteractiveLessonModal({
                 {current.promptVi}
               </h2>
 
-              <div className="studio-card p-5 space-y-4">
+              <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <p className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -818,7 +831,7 @@ export function InteractiveLessonModal({
                       speakEnglishWord(current.targetEn, baseRate, { onError: onNoVoice })
                     }
                     aria-label="Nghe câu mẫu"
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                    className="min-w-[44px] min-h-[44px] rounded-2xl duo-btn-blue flex items-center justify-center shrink-0 cursor-pointer"
                   >
                     <Volume2 className="w-5 h-5" aria-hidden="true" />
                   </button>
@@ -830,10 +843,8 @@ export function InteractiveLessonModal({
                       type="button"
                       disabled={checkStatus !== 'idle'}
                       onClick={() => handleToggleMic(current.targetEn)}
-                      className={`min-h-[48px] px-5 py-2.5 rounded-2xl text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                        isListening
-                          ? 'bg-[#E11D48] text-white'
-                          : 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white'
+                      className={`min-h-[48px] px-5 py-2.5 rounded-2xl text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer ${
+                        isListening ? 'duo-btn-red' : 'duo-btn-blue'
                       }`}
                     >
                       {isListening ? (
@@ -857,7 +868,7 @@ export function InteractiveLessonModal({
                       playTapSfx();
                       setSpokenText(current.targetEn);
                     }}
-                    className="min-h-[48px] px-4 py-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-semibold cursor-pointer"
+                    className="min-h-[48px] px-4 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
                   >
                     Tôi đã đọc to
                   </button>
@@ -906,7 +917,7 @@ export function InteractiveLessonModal({
                   <button
                     type="button"
                     onClick={() => setPickedTileIds([])}
-                    className="min-h-[48px] px-4 rounded-2xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[48px] px-4 rounded-2xl duo-btn-surface text-[15px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" aria-hidden="true" />
                     <span>Xếp lại</span>

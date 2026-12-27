@@ -164,9 +164,9 @@ export function getDexExplorerRank(cards: VocabCard[]): DexExplorerRank {
   const tiers = [
     { min: 0, max: 10, level: 1, titleVi: 'Tân binh Khám phá', next: 'Nhà Sưu tầm' },
     { min: 10, max: 30, level: 2, titleVi: 'Nhà Sưu tầm', next: 'Nhà Thám hiểm Thực địa' },
-    { min: 30, max: 75, level: 3, titleVi: 'Nhà Thám hiểm Thực địa', next: 'Học giả LinguaDex' },
-    { min: 75, max: 150, level: 4, titleVi: 'Học giả LinguaDex', next: 'Bậc thầy LinguaDex' },
-    { min: 150, max: 300, level: 5, titleVi: 'Bậc thầy LinguaDex', next: null },
+    { min: 30, max: 75, level: 3, titleVi: 'Nhà Thám hiểm Thực địa', next: 'Học giả Hualolend' },
+    { min: 75, max: 150, level: 4, titleVi: 'Học giả Hualolend', next: 'Bậc thầy Hualolend' },
+    { min: 150, max: 300, level: 5, titleVi: 'Bậc thầy Hualolend', next: null },
   ];
 
   const active =

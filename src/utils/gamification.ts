@@ -32,7 +32,7 @@ const LEVEL_TITLES = [
   'Chuyên gia từ vựng',
   'Bậc thầy ghi nhớ',
   'Học giả ngôn ngữ',
-  'Huyền thoại LinguaLens',
+  'Huyền thoại Hualolend',
 ];
 
 export function computeLevelFromXp(xp: number): LevelInfo {

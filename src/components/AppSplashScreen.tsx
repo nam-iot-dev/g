@@ -7,6 +7,7 @@ interface AppSplashScreenProps {
 
 export function AppSplashScreen({ open, onFinish }: AppSplashScreenProps) {
   const [fading, setFading] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -31,47 +32,59 @@ export function AppSplashScreen({ open, onFinish }: AppSplashScreenProps) {
   return (
     <div
       role="status"
-      aria-label="Đang khởi động LinguaLens"
+      aria-label="Đang khởi động Hualolend"
       onClick={() => {
         setFading(true);
         window.setTimeout(onFinish, 180);
       }}
-      className={`fixed inset-0 z-[80] flex flex-col items-center justify-between px-6 py-10 bg-gradient-to-b from-[#EFF6FF] via-[#FFFFFF] to-[#F8FAFC] dark:from-[#0B1325] dark:via-[#090D16] dark:to-[#090D16] transition-opacity duration-300 cursor-pointer select-none ${
+      className={`fixed inset-0 z-[80] flex flex-col items-center justify-between px-6 py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] bg-[#F7F7F5] dark:bg-[#0F172A] transition-opacity duration-300 cursor-pointer select-none ${
         fading ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
       <div className="h-4" aria-hidden="true" />
 
-      <div className="flex flex-col items-center text-center space-y-5 max-w-xs">
-        <div className="relative">
-          <div className="w-28 h-28 rounded-[32px] bg-[#2563EB] p-1.5 shadow-2xl shadow-[#2563EB]/25 border-b-[6px] border-[#1D4ED8] animate-combo-pop">
-            <img
-              src="/assets/mascot/lumi_avatar.jpg"
-              alt="Lumi - Linh vật LinguaLens"
-              className="w-full h-full rounded-[26px] object-cover bg-white"
-            />
-          </div>
-          <span className="absolute -top-2.5 -right-3 px-2.5 py-0.5 rounded-full bg-[#16A34A] text-white text-[11px] font-bold shadow-md border-b-2 border-[#15803D]">
-            LinguaDex
-          </span>
+      <div className="flex flex-col items-center text-center space-y-5 max-w-sm">
+        <div className="w-48 h-48 sm:w-56 sm:h-56 flex items-center justify-center animate-soft-float">
+          {!imgFailed ? (
+            <>
+              <img
+                src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
+                alt="Lumi - Linh vật Hualolend"
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="w-full h-full object-contain mix-blend-multiply brightness-[1.06] contrast-[1.08] dark:hidden"
+              />
+              <img
+                src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
+                alt="Lumi - Linh vật Hualolend"
+                referrerPolicy="no-referrer"
+                onError={() => setImgFailed(true)}
+                className="w-full h-full object-contain mix-blend-lighten hidden dark:block"
+              />
+            </>
+          ) : (
+            <div className="w-24 h-24 rounded-3xl bg-[#2563EB] flex items-center justify-center font-display-serif text-[36px] font-bold text-white">
+              L
+            </div>
+          )}
         </div>
 
         <div className="space-y-1.5">
-          <h1 className="font-[family-name:var(--font-display)] text-[32px] font-bold tracking-tight text-[#0F172A] dark:text-[#F1F5F9]">
-            Lingua<span className="text-[#2563EB] dark:text-[#60A5FA]">Lens</span>
+          <h1 className="font-[family-name:var(--font-display)] text-[34px] font-bold tracking-[-0.035em] text-[#0B1220] dark:text-[#F4F7FB]">
+            Hualo<span className="text-[#2563EB] dark:text-[#60A5FA]">lend</span>
           </h1>
-          <p className="text-[15px] font-medium text-[#475569] dark:text-[#94A3B8] leading-snug">
-            Chụp đồ vật quanh bạn · Xem video song ngữ &amp; Lộ trình vui mỗi ngày
+          <p className="text-[14.5px] font-medium text-[#566074] dark:text-[#93A1B8] leading-relaxed text-balance">
+            Camera học từ vựng &amp; Hualo Video song ngữ
           </p>
         </div>
 
-        <div className="w-44 h-2 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
-          <div className="h-full w-full bg-gradient-to-r from-[#2563EB] via-[#38BDF8] to-[#16A34A] rounded-full animate-pulse" />
+        <div className="w-36 h-1.5 rounded-full bg-[#0F172A]/[0.08] dark:bg-white/[0.1] overflow-hidden">
+          <div className="h-full w-full bg-[#2563EB] rounded-full animate-splash-progress" />
         </div>
       </div>
 
-      <p className="text-[12px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-        Chạm bất kỳ để bắt đầu ngay
+      <p className="text-[12.5px] font-medium text-[#566074] dark:text-[#93A1B8]">
+        Chạm bất kỳ để bắt đầu
       </p>
     </div>
   );

@@ -41,12 +41,13 @@ export interface ExtensionInboxItem {
   sourceUrl: string;
   sourceTitle: string;
   capturedAt: string;
+  wordbookId?: string;
   savedToDeck?: boolean;
 }
 
 export type VideoSubtitleMode = 'dual' | 'blur-vi' | 'en' | 'off';
 
-export type VideoPlaybackRate = 0.75 | 1 | 1.25 | 1.5;
+export type VideoPlaybackRate = 0.5 | 0.75 | 1 | 1.25 | 1.5;
 
 export interface VideoKeyVocabItem {
   word: string;

@@ -157,3 +157,77 @@ export function cropDataUrlByBox(
     img.src = imageDataUrl;
   });
 }
+
+/**
+ * Captures the full visible video frame preserving aspect ratio (ideal for Scene & OCR scans
+ * so text and secondary objects near the edges are never cropped away).
+ */
+export function captureFullVideoFrame(
+  video: HTMLVideoElement,
+  maxLongSide = 960,
+  quality = 0.88,
+): string {
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  if (!vw || !vh) {
+    throw new Error('CAMERA_EMPTY_FRAME');
+  }
+  const scale = Math.min(1, maxLongSide / Math.max(vw, vh));
+  const outW = Math.max(1, Math.round(vw * scale));
+  const outH = Math.max(1, Math.round(vh * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('CANVAS_UNAVAILABLE');
+  }
+  ctx.drawImage(video, 0, 0, vw, vh, 0, 0, outW, outH);
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+/**
+ * Resizes an uploaded image file preserving aspect ratio (ideal for Scene & OCR scans).
+ */
+export function resizeImageFileAspect(
+  file: File,
+  maxLongSide = 960,
+  quality = 0.88,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const vw = img.naturalWidth;
+        const vh = img.naturalHeight;
+        if (!vw || !vh) {
+          reject(new Error('BAD_IMAGE'));
+          return;
+        }
+        const scale = Math.min(1, maxLongSide / Math.max(vw, vh));
+        const outW = Math.max(1, Math.round(vw * scale));
+        const outH = Math.max(1, Math.round(vh * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('CANVAS_UNAVAILABLE'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, vw, vh, 0, 0, outW, outH);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('BAD_IMAGE'));
+    };
+    img.src = objectUrl;
+  });
+}

@@ -287,7 +287,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
         <button
           type="button"
           onClick={onGoToCapture}
-          className="min-h-[48px] px-6 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+          className="min-h-[48px] px-6 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer"
         >
           <Camera className="w-5 h-5" aria-hidden="true" />
           <span>Chụp thêm từ mới</span>
@@ -406,10 +406,10 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
 
     return (
       <div className="space-y-4 max-w-3xl">
-        <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
+        <p className="text-[14.5px] font-medium text-[#64748B] dark:text-[#94A3B8]">
           8 trò chơi ôn nhanh từ Sổ từ của bạn · Hoàn thành mỗi lượt nhận thêm 20 XP.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {MENU_GAMES.map((game) => {
             const Icon = game.icon;
             return (
@@ -417,26 +417,30 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                 key={game.id}
                 type="button"
                 onClick={game.onClick}
-                className={`p-4 text-left space-y-2 cursor-pointer transition-colors studio-card hover:border-[#2563EB]/60 ${
-                  game.featured ? 'border-[#2563EB]/30' : ''
+                className={`p-4 sm:p-5 text-left space-y-2.5 cursor-pointer transition-all rounded-3xl studio-card hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 ${
+                  game.featured
+                    ? 'border-[#2563EB]/30 dark:border-[#60A5FA]/35'
+                    : 'hover:border-[#2563EB]/40'
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${game.accent}`}
+                      className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${game.accent}`}
                     >
                       <Icon className="w-5 h-5" aria-hidden="true" />
                     </span>
-                    <span className="text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug">
-                      {game.title}
-                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <span className="block text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug">
+                        {game.title}
+                      </span>
+                      <span className="block text-[12px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                        {game.tag}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-[12px] font-mono font-semibold text-[#2563EB] dark:text-[#60A5FA] shrink-0">
-                    {game.tag}
-                  </span>
                 </div>
-                <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8] leading-snug">
+                <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8] leading-relaxed">
                   {game.desc}
                 </p>
               </button>
@@ -450,24 +454,24 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
   if (activeGame === 'blitz') {
     if (blitzDone) {
       return (
-        <div className="max-w-md mx-auto studio-card p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#D97706]/12 text-[#D97706] dark:text-[#FBBF24] flex items-center justify-center">
+        <div className="max-w-md mx-auto studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#D97706]/12 text-[#D97706] dark:text-[#FBBF24] flex items-center justify-center">
             <Flame className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h2 className="font-display-serif text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="font-display-serif text-[24px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
             Hết giờ! Điểm: {blitzScore}
           </h2>
           <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
             Đã trả lời {blitzAnswered} câu · Chuỗi combo cao nhất: {blitzBestCombo}x
           </p>
-          <div className="flex flex-wrap gap-3 justify-center">
+          <div className="flex flex-wrap gap-3 justify-center pt-1">
             <button
               type="button"
               onClick={() => {
                 onCompleteGame();
                 startBlitz();
               }}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Chơi lại</span>
@@ -478,7 +482,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                 onCompleteGame();
                 setActiveGame('menu');
               }}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] text-[15px] font-medium cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-green text-[15px] font-bold cursor-pointer"
             >
               Nhận 20 XP &amp; Quay lại
             </button>
@@ -496,7 +500,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
           >
             Dừng
           </button>
@@ -515,7 +519,16 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           </div>
         </div>
 
-        <div className="studio-card p-5 space-y-4">
+        <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+          <div
+            className={`h-full rounded-full transition-all duration-500 ${
+              blitzSeconds <= 10 ? 'bg-[#E11D48]' : 'bg-[#F59E0B]'
+            }`}
+            style={{ width: `${Math.max(2, Math.round((blitzSeconds / 60) * 100))}%` }}
+          />
+        </div>
+
+        <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
           <div className="text-center space-y-1">
             <h2 className="font-display-serif text-[32px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {currentBlitzCard.word}
@@ -548,7 +561,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                   }
                   setBlitzIndex((i) => i + 1);
                 }}
-                className="min-h-[48px] w-full px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] hover:border-[#2563EB] hover:bg-[#1D4ED8]/6 text-left text-[15px] font-medium text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer transition-colors"
+                className="min-h-[52px] w-full px-4 py-2.5 rounded-2xl border-2 border-b-4 border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] hover:border-[#2563EB]/60 hover:bg-[#EFF6FF]/60 dark:hover:bg-[#1E293B] active:translate-y-[2px] active:border-b-2 text-left text-[15.5px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer transition-all"
               >
                 {opt.meaningVi}
               </button>
@@ -562,25 +575,25 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
   if (activeGame === 'context-cloze') {
     if (clozeDone) {
       return (
-        <div className="max-w-md mx-auto studio-card p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+        <div className="max-w-md mx-auto studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
             Hoàn thành! Đúng {clozeScore}/{clozeCards.length} câu ngữ cảnh
           </h2>
-          <div className="flex flex-wrap gap-3 justify-center">
+          <div className="flex flex-wrap gap-3 justify-center pt-1">
             <button
               type="button"
               onClick={startContextCloze}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold cursor-pointer"
             >
               Chơi lại
             </button>
             <button
               type="button"
               onClick={() => setActiveGame('menu')}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
             >
               Chọn trò khác
             </button>
@@ -601,17 +614,24 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
           >
             Quay lại
           </button>
-          <span className="text-[14px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+          <span className="text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
             Câu {clozeIndex + 1}/{clozeCards.length}
           </span>
         </div>
 
-        <div className="studio-card p-5 space-y-4">
-          <div className="p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] space-y-1.5">
+        <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+          <div
+            className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300"
+            style={{ width: `${Math.round(((clozeIndex + (clozeSelected ? 1 : 0)) / Math.max(1, clozeCards.length)) * 100)}%` }}
+          />
+        </div>
+
+        <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
+          <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] space-y-1.5">
             <p className="text-[18px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-relaxed">
               {maskedSentence}
             </p>
@@ -625,14 +645,14 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
               const isSelected = clozeSelected === opt.id;
               const isCorrect = opt.id === currentClozeCard.id;
               let btnStyle =
-                'border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]';
+                'border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]/60 hover:bg-[#EFF6FF]/50 dark:hover:bg-[#1E293B]';
               if (clozeSelected !== null) {
                 if (isCorrect)
                   btnStyle =
-                    'border-[#059669] bg-[#059669]/10 text-[#059669] dark:text-[#34D399] font-semibold';
+                    'border-[#16A34A] border-b-[#15803D] bg-[#ECFDF5] dark:bg-[#0B221D] text-[#059669] dark:text-[#34D399] font-bold';
                 else if (isSelected)
                   btnStyle =
-                    'border-[#E11D48] bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185] font-semibold';
+                    'border-[#E11D48] border-b-[#BE123C] bg-[#FFF1F2] dark:bg-[#271018] text-[#E11D48] dark:text-[#FB7185] font-bold';
               }
               return (
                 <button
@@ -648,7 +668,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                       playWrongSfx();
                     }
                   }}
-                  className={`min-h-[48px] px-3 py-2 rounded-xl border text-[15px] font-medium cursor-pointer disabled:cursor-default transition-colors ${btnStyle}`}
+                  className={`min-h-[52px] px-3 py-2 rounded-2xl border-2 border-b-4 active:translate-y-[2px] active:border-b-2 text-[15px] font-bold cursor-pointer disabled:cursor-default transition-all ${btnStyle}`}
                 >
                   {opt.word}
                 </button>
@@ -669,7 +689,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                   setClozeSelected(null);
                 }
               }}
-              className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-green text-[15.5px] font-bold cursor-pointer"
             >
               {clozeIndex + 1 >= clozeCards.length ? 'Xem kết quả' : 'Câu tiếp theo'}
             </button>
@@ -682,21 +702,21 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
   if (activeGame === 'listening') {
     if (listenDone) {
       return (
-        <div className="max-w-md mx-auto studio-card p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+        <div className="max-w-md mx-auto studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
             Hoàn thành! Nghe đúng {listenScore}/{listenRoundCards.length} từ
           </h2>
           <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">
             Bạn vừa nhận thêm 20 XP vào tiến độ hôm nay.
           </p>
-          <div className="flex flex-wrap gap-3 justify-center">
+          <div className="flex flex-wrap gap-3 justify-center pt-1">
             <button
               type="button"
               onClick={startListeningGame}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Chơi lại</span>
@@ -704,7 +724,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
             <button
               type="button"
               onClick={() => setActiveGame('menu')}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
             >
               Chọn trò khác
             </button>
@@ -721,21 +741,28 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
           >
             Quay lại
           </button>
-          <span className="text-[14px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+          <span className="text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
             Câu {listenIndex + 1}/{listenRoundCards.length}
           </span>
         </div>
 
-        <div className="studio-card p-5 space-y-4">
+        <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+          <div
+            className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300"
+            style={{ width: `${Math.round(((listenIndex + (listenSelected ? 1 : 0)) / Math.max(1, listenRoundCards.length)) * 100)}%` }}
+          />
+        </div>
+
+        <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
           <div className="text-center space-y-3">
             <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">
               Nghe phát âm và chọn từ tiếng Anh đúng:
             </p>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() =>
@@ -743,7 +770,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                     onError: () => onNoVoice?.(),
                   })
                 }
-                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                className="min-h-[48px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer"
               >
                 <Volume2 className="w-5 h-5" aria-hidden="true" />
                 <span>Nghe phát âm</span>
@@ -755,7 +782,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                     onError: () => onNoVoice?.(),
                   })
                 }
-                className="min-h-[48px] px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B] text-[15px] font-medium cursor-pointer"
+                className="min-h-[48px] px-4 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
               >
                 Đọc chậm
               </button>
@@ -767,14 +794,14 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
               const isSelected = listenSelected === opt.id;
               const isCorrect = opt.id === currentListenCard.id;
               let btnStyle =
-                'border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]';
+                'border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]/60 hover:bg-[#EFF6FF]/50 dark:hover:bg-[#1E293B]';
               if (listenSelected !== null) {
                 if (isCorrect) {
                   btnStyle =
-                    'border-[#059669] bg-[#059669]/10 text-[#059669] dark:text-[#34D399] font-semibold';
+                    'border-[#16A34A] border-b-[#15803D] bg-[#ECFDF5] dark:bg-[#0B221D] text-[#059669] dark:text-[#34D399] font-bold';
                 } else if (isSelected) {
                   btnStyle =
-                    'border-[#E11D48] bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185] font-semibold';
+                    'border-[#E11D48] border-b-[#BE123C] bg-[#FFF1F2] dark:bg-[#271018] text-[#E11D48] dark:text-[#FB7185] font-bold';
                 }
               }
 
@@ -792,11 +819,11 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                       playWrongSfx();
                     }
                   }}
-                  className={`min-h-[48px] w-full px-4 py-2.5 rounded-xl border text-left text-[16px] font-semibold flex items-center justify-between gap-2 cursor-pointer disabled:cursor-default transition-colors ${btnStyle}`}
+                  className={`min-h-[52px] w-full px-4 py-2.5 rounded-2xl border-2 border-b-4 active:translate-y-[2px] active:border-b-2 text-left text-[16px] font-bold flex items-center justify-between gap-2 cursor-pointer disabled:cursor-default transition-all ${btnStyle}`}
                 >
                   <span>{opt.word}</span>
                   {listenSelected !== null && (
-                    <span className="text-[14px] font-normal opacity-90">{opt.meaningVi}</span>
+                    <span className="text-[14px] font-medium opacity-90">{opt.meaningVi}</span>
                   )}
                 </button>
               );
@@ -823,7 +850,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                   }
                 }
               }}
-              className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-green text-[15.5px] font-bold cursor-pointer"
             >
               {listenIndex + 1 >= listenRoundCards.length ? 'Xem kết quả' : 'Câu tiếp theo'}
             </button>
@@ -836,21 +863,21 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
   if (activeGame === 'quiz') {
     if (quizDone) {
       return (
-        <div className="max-w-md mx-auto studio-card p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+        <div className="max-w-md mx-auto studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
             Hoàn thành! Đúng {quizScore}/{quizRoundCards.length} câu
           </h2>
           <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">
             Bạn vừa nhận thêm 20 XP vào tiến độ hôm nay.
           </p>
-          <div className="flex flex-wrap gap-3 justify-center">
+          <div className="flex flex-wrap gap-3 justify-center pt-1">
             <button
               type="button"
               onClick={startQuiz}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold inline-flex items-center gap-2 cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold inline-flex items-center gap-2 cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" aria-hidden="true" />
               <span>Chơi lại</span>
@@ -858,7 +885,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
             <button
               type="button"
               onClick={() => setActiveGame('menu')}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
             >
               Chọn trò khác
             </button>
@@ -875,16 +902,23 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
           >
             Quay lại
           </button>
-          <span className="text-[14px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+          <span className="text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
             Câu {quizIndex + 1}/{quizRoundCards.length}
           </span>
         </div>
 
-        <div className="studio-card p-5 space-y-4">
+        <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+          <div
+            className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300"
+            style={{ width: `${Math.round(((quizIndex + (quizSelected ? 1 : 0)) / Math.max(1, quizRoundCards.length)) * 100)}%` }}
+          />
+        </div>
+
+        <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
           <div className="text-center space-y-1">
             <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">Chọn nghĩa đúng của từ:</p>
             <h2 className="font-display-serif text-[32px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -902,14 +936,14 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
               const isSelected = quizSelected === opt.id;
               const isCorrect = opt.id === currentQuizCard.id;
               let btnStyle =
-                'border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]';
+                'border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]/60 hover:bg-[#EFF6FF]/50 dark:hover:bg-[#1E293B]';
               if (quizSelected !== null) {
                 if (isCorrect) {
                   btnStyle =
-                    'border-[#059669] bg-[#059669]/10 text-[#059669] dark:text-[#34D399] font-semibold';
+                    'border-[#16A34A] border-b-[#15803D] bg-[#ECFDF5] dark:bg-[#0B221D] text-[#059669] dark:text-[#34D399] font-bold';
                 } else if (isSelected) {
                   btnStyle =
-                    'border-[#E11D48] bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185] font-semibold';
+                    'border-[#E11D48] border-b-[#BE123C] bg-[#FFF1F2] dark:bg-[#271018] text-[#E11D48] dark:text-[#FB7185] font-bold';
                 }
               }
 
@@ -927,7 +961,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                       playWrongSfx();
                     }
                   }}
-                  className={`min-h-[48px] w-full px-4 py-2.5 rounded-xl border text-left text-[15px] cursor-pointer disabled:cursor-default transition-colors ${btnStyle}`}
+                  className={`min-h-[52px] w-full px-4 py-2.5 rounded-2xl border-2 border-b-4 active:translate-y-[2px] active:border-b-2 text-left text-[15.5px] font-semibold cursor-pointer disabled:cursor-default transition-all ${btnStyle}`}
                 >
                   {opt.meaningVi}
                 </button>
@@ -948,7 +982,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                   setQuizSelected(null);
                 }
               }}
-              className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-green text-[15.5px] font-bold cursor-pointer"
             >
               {quizIndex + 1 >= quizRoundCards.length ? 'Xem kết quả' : 'Câu tiếp theo'}
             </button>
@@ -967,35 +1001,42 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
           >
             Quay lại
           </button>
-          <span className="text-[14px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+          <span className="text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
             Đã ghép {matchedIds.length}/{matchPairs.length}
           </span>
         </div>
 
+        <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+          <div
+            className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300"
+            style={{ width: `${Math.round((matchedIds.length / Math.max(1, matchPairs.length)) * 100)}%` }}
+          />
+        </div>
+
         {allMatched ? (
-          <div className="studio-card p-6 text-center space-y-4">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+          <div className="studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+            <div className="w-16 h-16 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
             </div>
-            <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+            <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
               Ghép đúng toàn bộ {matchPairs.length} cặp!
             </h2>
-            <div className="flex flex-wrap gap-3 justify-center">
+            <div className="flex flex-wrap gap-3 justify-center pt-1">
               <button
                 type="button"
                 onClick={startMatch}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer"
+                className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold cursor-pointer"
               >
                 Chơi ván mới
               </button>
               <button
                 type="button"
                 onClick={() => setActiveGame('menu')}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+                className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
               >
                 Chọn trò khác
               </button>
@@ -1016,12 +1057,12 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                       setMatchWrongId(null);
                       setSelectedWordId(card.id);
                     }}
-                    className={`min-h-[56px] w-full px-3 py-2 rounded-xl border text-[16px] font-bold cursor-pointer disabled:cursor-default transition-colors ${
+                    className={`min-h-[60px] w-full px-3 py-2 rounded-2xl border-2 border-b-4 active:translate-y-[2px] active:border-b-2 text-[16px] font-bold cursor-pointer disabled:cursor-default transition-all ${
                       isMatched
-                        ? 'border-[#059669]/40 bg-[#059669]/10 text-[#059669] dark:text-[#34D399] opacity-60'
+                        ? 'border-[#16A34A]/35 border-b-[#16A34A]/35 bg-[#ECFDF5] dark:bg-[#0B221D] text-[#059669] dark:text-[#34D399] opacity-60'
                         : isSelected
-                          ? 'border-[#2563EB] bg-[#2563EB]/10 text-[#2563EB] dark:text-[#60A5FA]'
-                          : 'border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9]'
+                          ? 'border-[#2563EB] border-b-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD]'
+                          : 'border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]/60'
                     }`}
                   >
                     {card.word}
@@ -1057,12 +1098,12 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                         setMatchWrongId(card.id);
                       }
                     }}
-                    className={`min-h-[56px] w-full px-3 py-2 rounded-xl border text-[15px] font-medium cursor-pointer disabled:cursor-default transition-colors ${
+                    className={`min-h-[60px] w-full px-3 py-2 rounded-2xl border-2 border-b-4 active:translate-y-[2px] active:border-b-2 text-[15px] font-semibold cursor-pointer disabled:cursor-default transition-all ${
                       isMatched
-                        ? 'border-[#059669]/40 bg-[#059669]/10 text-[#059669] dark:text-[#34D399] opacity-60'
+                        ? 'border-[#16A34A]/35 border-b-[#16A34A]/35 bg-[#ECFDF5] dark:bg-[#0B221D] text-[#059669] dark:text-[#34D399] opacity-60'
                         : isWrong
-                          ? 'border-[#E11D48] bg-[#E11D48]/10 text-[#E11D48] dark:text-[#FB7185]'
-                          : 'border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9]'
+                          ? 'border-[#E11D48] border-b-[#BE123C] bg-[#FFF1F2] dark:bg-[#271018] text-[#E11D48] dark:text-[#FB7185]'
+                          : 'border-[#E2E8F0] border-b-[#CBD5E1] dark:border-[#334155] dark:border-b-[#1E293B] bg-[#FFFFFF] dark:bg-[#111827] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]/60'
                     }`}
                   >
                     {card.meaningVi}
@@ -1080,25 +1121,25 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
     const currentOrderCard = orderCards[orderIndex] ?? null;
     if (orderDone) {
       return (
-        <div className="max-w-md mx-auto studio-card p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+        <div className="max-w-md mx-auto studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
             Hoàn thành! Đúng {orderScore}/{orderCards.length} câu
           </h2>
-          <div className="flex flex-wrap gap-3 justify-center">
+          <div className="flex flex-wrap gap-3 justify-center pt-1">
             <button
               type="button"
               onClick={startSentenceOrder}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold cursor-pointer"
             >
               Chơi lại
             </button>
             <button
               type="button"
               onClick={() => setActiveGame('menu')}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
             >
               Chọn trò khác
             </button>
@@ -1133,26 +1174,33 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
           >
             Quay lại
           </button>
-          <span className="text-[14px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+          <span className="text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
             Câu {orderIndex + 1}/{orderCards.length}
           </span>
         </div>
 
-        <div className="studio-card p-5 space-y-4">
+        <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+          <div
+            className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300"
+            style={{ width: `${Math.round(((orderIndex + (orderStatus !== 'idle' ? 1 : 0)) / Math.max(1, orderCards.length)) * 100)}%` }}
+          />
+        </div>
+
+        <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
           <div className="space-y-1">
             <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">
               Sắp xếp thành câu có nghĩa:
             </p>
-            <p className="text-[17px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            <p className="text-[17px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
               {currentOrderCard.exampleVi || currentOrderCard.meaningVi}
             </p>
           </div>
 
-          <div className="min-h-[64px] p-3 rounded-xl border border-dashed border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] flex flex-wrap gap-2">
+          <div className="min-h-[72px] p-3.5 rounded-2xl border-2 border-dashed border-[#CBD5E1] dark:border-[#334155] bg-[#F8FAFC] dark:bg-[#0F172A] flex flex-wrap gap-2 items-center">
             {orderPickedIds.length === 0 ? (
               <span className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">
                 Chạm vào từng từ bên dưới theo đúng thứ tự...
@@ -1169,7 +1217,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                     onClick={() =>
                       setOrderPickedIds((prev) => prev.filter((item) => item !== id))
                     }
-                    className="min-h-[40px] px-3 py-1.5 rounded-xl bg-[#2563EB]/10 border border-[#2563EB]/40 text-[#2563EB] dark:text-[#60A5FA] text-[15px] font-semibold cursor-pointer"
+                    className="min-h-[42px] px-3.5 py-1.5 rounded-2xl border-2 border-b-4 border-[#2563EB] border-b-[#1D4ED8] bg-[#EFF6FF] dark:bg-[#172554] text-[#1D4ED8] dark:text-[#93C5FD] text-[15px] font-bold active:translate-y-[2px] active:border-b-2 transition-all cursor-pointer"
                   >
                     {tok.word}
                   </button>
@@ -1187,10 +1235,10 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                   type="button"
                   disabled={used || orderStatus !== 'idle'}
                   onClick={() => setOrderPickedIds((prev) => [...prev, tok.id])}
-                  className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-[15px] font-medium cursor-pointer transition-colors ${
+                  className={`min-h-[42px] px-3.5 py-1.5 rounded-2xl text-[15px] font-bold transition-all ${
                     used
-                      ? 'opacity-30 border-[var(--border-hairline)] cursor-default'
-                      : 'border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]'
+                      ? 'opacity-30 border-2 border-[var(--border-hairline)] cursor-default'
+                      : 'duo-btn-surface text-[#0F172A] dark:text-[#F1F5F9] cursor-pointer'
                   }`}
                 >
                   {tok.word}
@@ -1200,15 +1248,15 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           </div>
 
           {orderStatus === 'correct' && (
-            <div className="flex items-center gap-2 text-[#059669] dark:text-[#34D399] text-[15px] font-semibold">
+            <div className="flex items-center gap-2 text-[#059669] dark:text-[#34D399] text-[15px] font-bold">
               <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
               <span>Chính xác!</span>
             </div>
           )}
 
           {orderStatus === 'wrong' && (
-            <div className="flex items-center gap-2 text-[#E11D48] dark:text-[#FB7185] text-[15px] font-semibold">
-              <XCircle className="w-5 h-5" aria-hidden="true" />
+            <div className="flex items-center gap-2 text-[#E11D48] dark:text-[#FB7185] text-[15px] font-bold">
+              <XCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
               <span>Đáp án đúng: {expectedTokens.join(' ')}</span>
             </div>
           )}
@@ -1218,7 +1266,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
               type="button"
               disabled={orderPickedIds.length !== orderPool.length}
               onClick={checkOrder}
-              className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-white text-[15px] font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+              className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-blue disabled:opacity-40 text-[15.5px] font-bold cursor-pointer disabled:cursor-not-allowed"
             >
               Kiểm tra
             </button>
@@ -1228,6 +1276,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
               onClick={() => {
                 if (orderIndex + 1 >= orderCards.length) {
                   setOrderDone(true);
+                  playCelebrateSfx();
                   onCompleteGame();
                 } else {
                   const nextIdx = orderIndex + 1;
@@ -1235,7 +1284,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                   setupOrderRound(orderCards[nextIdx]);
                 }
               }}
-              className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-green text-[15.5px] font-bold cursor-pointer"
             >
               {orderIndex + 1 >= orderCards.length ? 'Hoàn thành' : 'Câu tiếp theo'}
             </button>
@@ -1249,25 +1298,25 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
     const currentDict = dictCards[dictIndex] ?? null;
     if (dictDone) {
       return (
-        <div className="max-w-md mx-auto studio-card p-6 text-center space-y-4">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+        <div className="max-w-md mx-auto studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+          <div className="w-16 h-16 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
             <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
           </div>
-          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+          <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
             Hoàn thành! Nghe chép đúng {dictScore}/{dictCards.length} từ
           </h2>
-          <div className="flex flex-wrap gap-3 justify-center">
+          <div className="flex flex-wrap gap-3 justify-center pt-1">
             <button
               type="button"
               onClick={startDictation}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold cursor-pointer"
             >
               Chơi lại
             </button>
             <button
               type="button"
               onClick={() => setActiveGame('menu')}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+              className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
             >
               Chọn trò khác
             </button>
@@ -1297,13 +1346,20 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
           >
             Quay lại
           </button>
-          <span className="text-[14px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+          <span className="text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
             Từ {dictIndex + 1}/{dictCards.length}
           </span>
+        </div>
+
+        <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+          <div
+            className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300"
+            style={{ width: `${Math.round(((dictIndex + (dictEval ? 1 : 0)) / Math.max(1, dictCards.length)) * 100)}%` }}
+          />
         </div>
 
         <form
@@ -1313,7 +1369,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
               handleCheckDict();
             }
           }}
-          className="studio-card p-5 space-y-4"
+          className="studio-card rounded-3xl shadow-sm p-5 space-y-4"
         >
           <div className="text-center space-y-3">
             <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">
@@ -1325,7 +1381,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                 onClick={() =>
                   speakEnglishWord(currentDict.word, 0.95, { onError: () => onNoVoice?.() }, 'US')
                 }
-                className="min-h-[42px] px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-2xl duo-btn-blue text-[14px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" aria-hidden="true" />
                 <span>Nghe US</span>
@@ -1335,7 +1391,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                 onClick={() =>
                   speakEnglishWord(currentDict.word, 0.95, { onError: () => onNoVoice?.() }, 'UK')
                 }
-                className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[14px] font-medium inline-flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-2xl duo-btn-surface text-[14px] font-bold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Volume2 className="w-4 h-4 text-[#D97706] dark:text-[#FBBF24]" aria-hidden="true" />
                 <span>UK</span>
@@ -1345,7 +1401,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                 onClick={() =>
                   speakEnglishWord(currentDict.word, 0.65, { onError: () => onNoVoice?.() }, 'US')
                 }
-                className="min-h-[42px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[14px] font-medium cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded-2xl duo-btn-surface text-[14px] font-bold cursor-pointer"
               >
                 Chậm 0.65x
               </button>
@@ -1363,12 +1419,12 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
             disabled={dictEval !== null}
             onChange={(e) => setDictInput(e.target.value)}
             placeholder="Gõ từ bạn nghe được..."
-            className="w-full min-h-[48px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[18px] font-semibold focus:outline-none focus:border-[#2563EB]"
+            className="w-full min-h-[48px] px-4 py-2 rounded-2xl border-2 border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[18px] font-semibold focus:outline-none focus:border-[#2563EB]"
           />
 
           {dictEval && (
             <div
-              className={`rounded-xl px-3.5 py-2.5 text-[14px] font-semibold border space-y-1 ${
+              className={`rounded-2xl px-4 py-3 text-[14px] font-semibold border space-y-1 ${
                 dictEval.status === 'exact'
                   ? 'bg-[#059669]/10 border-[#059669]/30 text-[#059669] dark:text-[#34D399]'
                   : dictEval.status === 'near'
@@ -1387,7 +1443,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
             <button
               type="submit"
               disabled={!dictInput.trim()}
-              className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-white text-[15px] font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+              className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-blue disabled:opacity-40 text-[15.5px] font-bold cursor-pointer disabled:cursor-not-allowed"
             >
               Kiểm tra
             </button>
@@ -1410,7 +1466,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                   }
                 }
               }}
-              className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-green text-[15.5px] font-bold cursor-pointer"
             >
               {dictIndex + 1 >= dictCards.length ? 'Hoàn thành' : 'Từ tiếp theo'}
             </button>
@@ -1424,25 +1480,25 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
   const currentFill = fillCards[fillIndex] ?? null;
   if (fillDone) {
     return (
-      <div className="max-w-md mx-auto studio-card p-6 text-center space-y-4">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
+      <div className="max-w-md mx-auto studio-card rounded-3xl shadow-sm p-6 text-center space-y-4">
+        <div className="w-16 h-16 mx-auto rounded-2xl bg-[#059669]/12 text-[#059669] dark:text-[#34D399] flex items-center justify-center">
           <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
         </div>
-        <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+        <h2 className="font-display-serif text-[22px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
           Hoàn thành! Đúng {fillScore}/{fillCards.length} từ
         </h2>
-        <div className="flex flex-wrap gap-3 justify-center">
+        <div className="flex flex-wrap gap-3 justify-center pt-1">
           <button
             type="button"
             onClick={startFill}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer"
+            className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-blue text-[15px] font-bold cursor-pointer"
           >
             Chơi lại
           </button>
           <button
             type="button"
             onClick={() => setActiveGame('menu')}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+            className="min-h-[46px] px-5 py-2.5 rounded-2xl duo-btn-surface text-[15px] font-bold cursor-pointer"
           >
             Chọn trò khác
           </button>
@@ -1472,16 +1528,23 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
         <button
           type="button"
           onClick={() => setActiveGame('menu')}
-          className="min-h-[42px] px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] text-[15px] font-medium cursor-pointer"
+          className="min-h-[42px] px-4 py-2 rounded-xl duo-btn-surface text-[14.5px] font-bold cursor-pointer"
         >
           Quay lại
         </button>
-        <span className="text-[14px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+        <span className="text-[14px] font-semibold text-[#64748B] dark:text-[#94A3B8] tabular-nums">
           Từ {fillIndex + 1}/{fillCards.length}
         </span>
       </div>
 
-      <div className="studio-card p-5 space-y-4">
+      <div className="h-3 rounded-full bg-[#E2E8F0] dark:bg-[#1E293B] overflow-hidden p-0.5">
+        <div
+          className="h-full rounded-full bg-[#16A34A] dark:bg-[#34D399] transition-all duration-300"
+          style={{ width: `${Math.round(((fillIndex + (fillStatus !== 'idle' ? 1 : 0)) / Math.max(1, fillCards.length)) * 100)}%` }}
+        />
+      </div>
+
+      <div className="studio-card rounded-3xl shadow-sm p-5 space-y-4">
         <div className="space-y-1 text-center">
           <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8]">
             Nghĩa tiếng Việt:{' '}
@@ -1502,19 +1565,19 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
           disabled={fillStatus !== 'idle'}
           onChange={(e) => setFillAnswer(e.target.value)}
           placeholder="Gõ từ tiếng Anh..."
-          className="w-full min-h-[48px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[18px] focus:outline-none focus:border-[#2563EB]"
+          className="w-full min-h-[48px] px-4 py-2 rounded-2xl border-2 border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#090D16] text-[#0F172A] dark:text-[#F1F5F9] text-[18px] focus:outline-none focus:border-[#2563EB]"
         />
 
         {fillStatus === 'correct' && (
-          <div className="flex items-center gap-2 text-[#059669] dark:text-[#34D399] text-[15px] font-semibold">
+          <div className="flex items-center gap-2 text-[#059669] dark:text-[#34D399] text-[15px] font-bold">
             <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
             <span>Chính xác!</span>
           </div>
         )}
 
         {fillStatus === 'wrong' && (
-          <div className="flex items-center gap-2 text-[#E11D48] dark:text-[#FB7185] text-[15px] font-semibold">
-            <XCircle className="w-5 h-5" aria-hidden="true" />
+          <div className="flex items-center gap-2 text-[#E11D48] dark:text-[#FB7185] text-[15px] font-bold">
+            <XCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
             <span>Đáp án đúng là: {currentFill.word}</span>
           </div>
         )}
@@ -1524,7 +1587,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
             type="button"
             disabled={!fillAnswer.trim()}
             onClick={checkFill}
-            className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-white text-[15px] font-semibold cursor-pointer disabled:cursor-not-allowed transition-colors"
+            className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-blue disabled:opacity-40 text-[15.5px] font-bold cursor-pointer disabled:cursor-not-allowed"
           >
             Kiểm tra
           </button>
@@ -1534,6 +1597,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
             onClick={() => {
               if (fillIndex + 1 >= fillCards.length) {
                 setFillDone(true);
+                playCelebrateSfx();
                 onCompleteGame();
               } else {
                 setFillIndex((i) => i + 1);
@@ -1541,7 +1605,7 @@ export function GamesPanel({ cards, onCompleteGame, onGoToCapture, onNoVoice }: 
                 setFillStatus('idle');
               }
             }}
-            className="min-h-[48px] w-full px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+            className="min-h-[50px] w-full px-5 py-2.5 rounded-2xl duo-btn-green text-[15.5px] font-bold cursor-pointer"
           >
             {fillIndex + 1 >= fillCards.length ? 'Hoàn thành' : 'Từ tiếp theo'}
           </button>
