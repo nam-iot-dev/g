@@ -2495,17 +2495,17 @@ export function VideoTab({
         aria-labelledby="video-hub-heading"
         className="min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col px-3 py-2.5 md:px-8 md:py-5 space-y-3.5 md:space-y-5"
       >
-        {/* Clean Studio Header: Segmented Tabs (Watch / Read / Shorts) + Quick Camera Dex & Notes */}
+        {/* Warm Editorial Studio Header: Segmented Tabs (Watch / Read / Shorts) + Quick Actions */}
         <header className="space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-3 overflow-x-auto min-w-0">
-              <h1 id="video-hub-heading" className="font-display-serif text-[24px] sm:text-[26px] font-bold tracking-[-0.03em] text-[#0B1220] dark:text-[#F4F7FB] whitespace-nowrap hidden sm:block">
+            <div className="flex items-center gap-3.5 overflow-x-auto min-w-0">
+              <h1 id="video-hub-heading" className="font-video-display text-[26px] sm:text-[30px] font-semibold tracking-[-0.025em] text-[#1E1713] dark:text-[#F5F2ED] whitespace-nowrap hidden sm:block">
                 Hualo Video
               </h1>
               <div
                 role="tablist"
                 aria-label="Chế độ học liệu"
-                className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#0F172A]/[0.05] dark:bg-white/[0.06] border border-[var(--border-hairline)] shrink-0"
+                className="inline-flex items-center gap-1 p-1 rounded-2xl bg-[#EFE6DA] dark:bg-white/[0.06] border border-[var(--border-hairline)] shrink-0"
               >
                 <button
                   type="button"
@@ -2520,8 +2520,8 @@ export function VideoTab({
                   }}
                   className={`min-h-[38px] px-4 py-1.5 rounded-xl text-[13.5px] font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     hubMode === 'cinema'
-                      ? 'bg-white dark:bg-[#151E31] text-[#2563EB] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
-                      : 'border border-transparent text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white'
+                      ? 'bg-[#FFFDF9] dark:bg-[#151E31] text-[#C2410C] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
+                      : 'border border-transparent text-[#68594D] dark:text-[#93A1B8] hover:text-[#1E1713] dark:hover:text-white'
                   }`}
                 >
                   Watch
@@ -2539,8 +2539,8 @@ export function VideoTab({
                   }}
                   className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-[13.5px] font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     hubMode === 'read'
-                      ? 'bg-white dark:bg-[#151E31] text-[#2563EB] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
-                      : 'border border-transparent text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white'
+                      ? 'bg-[#FFFDF9] dark:bg-[#151E31] text-[#C2410C] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
+                      : 'border border-transparent text-[#68594D] dark:text-[#93A1B8] hover:text-[#1E1713] dark:hover:text-white'
                   }`}
                 >
                   <BookOpenText className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -2559,11 +2559,11 @@ export function VideoTab({
                   }}
                   className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-[13.5px] font-semibold transition-all inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
                     hubMode === 'reels'
-                      ? 'bg-white dark:bg-[#151E31] text-[#2563EB] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
-                      : 'border border-transparent text-[#5B667A] dark:text-[#93A1B8] hover:text-[#0B1220] dark:hover:text-white'
+                      ? 'bg-[#FFFDF9] dark:bg-[#151E31] text-[#C2410C] dark:text-[#60A5FA] shadow-xs border border-[var(--border-hairline)]'
+                      : 'border border-transparent text-[#68594D] dark:text-[#93A1B8] hover:text-[#1E1713] dark:hover:text-white'
                   }`}
                 >
-                  <Zap className="w-4 h-4 text-[#D97706] dark:text-[#FBBF24] fill-current shrink-0" aria-hidden="true" />
+                  <Zap className="w-4 h-4 text-[#B45309] dark:text-[#FBBF24] fill-current shrink-0" aria-hidden="true" />
                   <span>Shorts 15s</span>
                 </button>
               </div>
@@ -2576,7 +2576,7 @@ export function VideoTab({
                   onClick={onOpenPdfReader}
                   className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <FileText className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0" aria-hidden="true" />
+                  <FileText className="w-4 h-4 text-[#0F766E] dark:text-[#34D399] shrink-0" aria-hidden="true" />
                   <span>Đọc PDF</span>
                 </button>
               )}
@@ -2586,7 +2586,7 @@ export function VideoTab({
                   onClick={onOpenExtensionStudio}
                   className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                 >
-                  <Chrome className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
+                  <Chrome className="w-4 h-4 text-[#C2410C] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                   <span>Tiện ích Chrome</span>
                 </button>
               )}
@@ -2595,7 +2595,7 @@ export function VideoTab({
                 onClick={onGoToCapture}
                 className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <Camera className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
+                <Camera className="w-4 h-4 text-[#0F766E] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
                 <span>Mở Camera</span>
               </button>
               <button
@@ -2603,7 +2603,7 @@ export function VideoTab({
                 onClick={() => setShowAllNotesModal(true)}
                 className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl duo-btn-surface text-[12.5px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <BookmarkCheck className="w-4 h-4 text-[#D97706] dark:text-[#FBBF24] shrink-0" aria-hidden="true" />
+                <BookmarkCheck className="w-4 h-4 text-[#C2410C] dark:text-[#FBBF24] shrink-0" aria-hidden="true" />
                 <span>Ghi chú ({videoNotes.length})</span>
               </button>
             </div>
@@ -3958,48 +3958,48 @@ export function VideoTab({
                 <button
                   type="button"
                   onClick={() => openVideo(spotlightVideo)}
-                  className="lg:col-span-8 group relative w-full aspect-[16/9] max-h-[360px] rounded-[22px] overflow-hidden bg-[#090D16] text-left cursor-pointer block border border-[var(--border-hairline)]"
+                  className="lg:col-span-8 group relative w-full aspect-[16/9] max-h-[372px] rounded-[24px] overflow-hidden bg-[#18120E] text-left cursor-pointer block border border-[#2E1F15]/12 dark:border-white/10 shadow-[0_18px_40px_-24px_rgba(38,24,14,0.45)]"
                 >
                   <img
                     src={spotlightVideo.coverImageUrl}
                     alt={spotlightVideo.titleEn || spotlightVideo.titleVi}
                     referrerPolicy="no-referrer"
-                    className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-300"
+                    className="absolute inset-0 w-full h-full object-cover object-center group-hover:scale-[1.03] transition-transform duration-500"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/28 to-black/10" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1A120C]/92 via-[#1A120C]/32 to-[#1A120C]/10" />
                   <span
                     aria-hidden="true"
-                    className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-full bg-white/95 text-[#0B1220] flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform"
+                    className="absolute left-1/2 top-[43%] -translate-x-1/2 -translate-y-1/2 w-15 h-15 rounded-full bg-[#FFFDF9]/95 text-[#C2410C] dark:text-[#0B1220] flex items-center justify-center shadow-xl group-hover:scale-108 transition-transform duration-200"
                   >
                     <Play className="w-6 h-6 fill-current ml-0.5" />
                   </span>
-                  <div className="absolute inset-x-0 bottom-0 p-5 sm:p-6 flex items-end justify-between gap-4 text-white">
-                    <div className="space-y-1 min-w-0">
-                      <p className="text-[12px] font-medium text-white/80">
+                  <div className="absolute inset-x-0 bottom-0 p-5 sm:p-7 flex items-end justify-between gap-4 text-[#FFFDF9]">
+                    <div className="space-y-1.5 min-w-0">
+                      <p className="text-[12px] font-medium tracking-[0.01em] text-[#FDE6D2]">
                         Nổi bật hôm nay · {spotlightVideo.level} · {spotlightVideo.channelVi}
                       </p>
-                      <h2 className="font-display-serif text-[20px] sm:text-[26px] font-bold leading-snug line-clamp-2 [text-wrap:balance]">
+                      <h2 className="font-video-display text-[22px] sm:text-[29px] font-semibold leading-[1.16] line-clamp-2 [text-wrap:balance]">
                         {spotlightVideo.titleEn || spotlightVideo.titleVi}
                       </h2>
-                      <p className="text-[13px] text-white/80 line-clamp-1">
+                      <p className="text-[13.5px] text-[#F3EBE2]/90 line-clamp-1 font-normal">
                         {spotlightVideo.titleVi}
                       </p>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-black/75 text-white text-[12px] font-mono font-semibold tabular-nums shrink-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#1A120C]/80 backdrop-blur-xs text-[#FFFDF9] text-[12px] font-mono font-medium tabular-nums shrink-0 border border-white/10">
                       {formatPlaybackTime(spotlightVideo.durationSec)}
                     </span>
                   </div>
                 </button>
 
-                <aside className="lg:col-span-4 rounded-[22px] studio-card p-5 flex flex-col justify-between gap-4">
-                  {/* Compact Lumi Greeting Row (no giant white void) */}
+                <aside className="lg:col-span-4 rounded-[24px] studio-card p-5 sm:p-6 flex flex-col justify-between gap-4 bg-gradient-to-br from-[#FFFDF9] via-[#FFFDF9] to-[#FBF1E6] dark:from-[#111520] dark:via-[#111520] dark:to-[#161C2C]">
+                  {/* Compact Lumi Greeting Row */}
                   <div className="flex items-center gap-3.5">
-                    <div className="w-16 h-16 shrink-0 flex items-center justify-center">
+                    <div className="w-16 h-16 shrink-0 flex items-center justify-center rounded-2xl bg-[#F8EDE0]/75 dark:bg-transparent p-1">
                       <img
                         src="/src/assets/images/lumi_companion_light_1797778666238.jpg"
                         alt="Linh vật Lumi đồng hành xem Hualo Video"
                         referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain mix-blend-multiply brightness-[1.06] contrast-[1.08] animate-soft-float dark:hidden"
+                        className="w-full h-full object-contain mix-blend-multiply brightness-[1.06] contrast-[1.06] animate-soft-float dark:hidden"
                       />
                       <img
                         src="/src/assets/images/lumi_companion_dark_1797778664709.jpg"
@@ -4009,39 +4009,39 @@ export function VideoTab({
                       />
                     </div>
                     <div className="min-w-0">
-                      <p className="font-display-serif text-[17px] font-bold text-[#0B1220] dark:text-[#F8FAFC] leading-snug">
+                      <p className="font-video-display text-[19px] font-semibold text-[#1E1713] dark:text-[#F5F2ED] leading-snug">
                         Học qua video cùng Lumi
                       </p>
-                      <p className="text-[12.5px] text-[#566074] dark:text-[#94A3B8] leading-snug mt-0.5">
+                      <p className="text-[12.5px] text-[#68594D] dark:text-[#9DA6B5] leading-relaxed mt-0.5">
                         Chạm từng từ tra IPA và lưu thẳng vào Sổ từ FSRS.
                       </p>
                     </div>
                   </div>
 
                   {/* Real Video Learning Progress Strip */}
-                  <div className="grid grid-cols-3 divide-x divide-slate-900/10 dark:divide-white/10 border-y border-slate-900/10 dark:border-white/10 py-3 text-center">
+                  <div className="grid grid-cols-3 divide-x divide-[#2E1F15]/10 dark:divide-white/10 border-y border-[#2E1F15]/10 dark:border-white/10 py-3.5 text-center">
                     <div>
-                      <p className="font-mono text-[18px] font-bold tabular-nums text-[#0B1220] dark:text-[#F8FAFC]">
+                      <p className="font-mono text-[19px] font-semibold tabular-nums text-[#1E1713] dark:text-[#F5F2ED]">
                         {cards.filter((c) => c.sourceType === 'video').length}
                       </p>
-                      <p className="text-[11px] text-[#566074] dark:text-[#94A3B8]">Từ đã bắt</p>
+                      <p className="text-[11.5px] text-[#68594D] dark:text-[#9DA6B5] mt-0.5">Từ đã bắt</p>
                     </div>
                     <div>
-                      <p className="font-mono text-[18px] font-bold tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+                      <p className="font-mono text-[19px] font-semibold tabular-nums text-[#C2410C] dark:text-[#60A5FA]">
                         {completedVideoIds.length}
                       </p>
-                      <p className="text-[11px] text-[#566074] dark:text-[#94A3B8]">Video xong</p>
+                      <p className="text-[11.5px] text-[#68594D] dark:text-[#9DA6B5] mt-0.5">Video xong</p>
                     </div>
                     <div>
-                      <p className="font-mono text-[18px] font-bold tabular-nums text-[#0B1220] dark:text-[#F8FAFC]">
+                      <p className="font-mono text-[19px] font-semibold tabular-nums text-[#0F766E] dark:text-[#5EEAD4]">
                         {videoNotes.length}
                       </p>
-                      <p className="text-[11px] text-[#566074] dark:text-[#94A3B8]">Câu đã ghim</p>
+                      <p className="text-[11.5px] text-[#68594D] dark:text-[#9DA6B5] mt-0.5">Câu đã ghim</p>
                     </div>
                   </div>
 
-                  {/* Direct eJOY YouTube Search / Paste + Shorts Shortcut */}
-                  <div className="space-y-2">
+                  {/* Direct YouTube Search / Paste + Shorts Shortcut */}
+                  <div className="space-y-2.5">
                     <div className="flex items-center gap-1.5">
                       <input
                         type="search"
@@ -4063,7 +4063,7 @@ export function VideoTab({
                         }}
                         placeholder="Tìm video hoặc dán link YouTube..."
                         aria-label="Tìm video hoặc dán link YouTube"
-                        className="flex-1 min-w-0 h-10 px-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-[#F8FAFC] dark:bg-[#090D16] text-[13px] text-[#0B1220] dark:text-[#F1F5F9] placeholder:text-[#94A3B8] focus:outline-none focus:border-[#2563EB]"
+                        className="flex-1 min-w-0 h-10 px-3.5 rounded-xl border border-[#2E1F15]/12 dark:border-white/10 bg-[#FAF5EE] dark:bg-[#090D16] text-[13px] text-[#1E1713] dark:text-[#F1F5F9] placeholder:text-[#8E7E72] focus:outline-none focus:border-[#C2410C] dark:focus:border-[#60A5FA] transition-colors"
                       />
                       <button
                         type="button"
@@ -4075,7 +4075,7 @@ export function VideoTab({
                           }
                         }}
                         aria-label="Tìm video YouTube"
-                        className="h-10 px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+                        className="h-10 px-3.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors shadow-[0_6px_16px_-8px_rgba(194,65,12,0.55)]"
                       >
                         <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
                         <span>Tìm</span>
@@ -4088,15 +4088,15 @@ export function VideoTab({
                           playTapSfx();
                           setHubMode('reels');
                         }}
-                        className="font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                        className="font-semibold text-[#C2410C] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
-                        <Zap className="w-3.5 h-3.5 fill-current text-[#D97706] dark:text-[#FBBF24]" aria-hidden="true" />
+                        <Zap className="w-3.5 h-3.5 fill-current text-[#B45309] dark:text-[#FBBF24]" aria-hidden="true" />
                         <span>Lướt Shorts 15s</span>
                       </button>
                       <button
                         type="button"
                         onClick={onGoToCapture}
-                        className="font-medium text-[#566074] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white cursor-pointer"
+                        className="font-medium text-[#68594D] dark:text-[#9DA6B5] hover:text-[#1E1713] dark:hover:text-white cursor-pointer transition-colors"
                       >
                         Chụp từ bằng Camera →
                       </button>
@@ -4422,8 +4422,8 @@ export function VideoTab({
                     aria-pressed={active}
                     className={`min-h-[40px] pb-2.5 text-[13.5px] whitespace-nowrap shrink-0 cursor-pointer transition-colors border-b-2 ${
                       active
-                        ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#0B1220] dark:text-[#F8FAFC] font-bold'
-                        : 'border-transparent text-[#566074] dark:text-[#94A3B8] font-medium hover:text-[#0B1220] dark:hover:text-[#F1F5F9]'
+                        ? 'border-[#C2410C] dark:border-[#60A5FA] text-[#1E1713] dark:text-[#F8FAFC] font-bold'
+                        : 'border-transparent text-[#68594D] dark:text-[#9DA6B5] font-medium hover:text-[#1E1713] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
                     {ch.label}
@@ -4435,7 +4435,7 @@ export function VideoTab({
             <div
               role="group"
               aria-label="Lọc video theo trình độ"
-              className="flex items-center gap-0.5 p-0.5 mb-1.5 rounded-lg bg-[#EEF2F6] dark:bg-[#0F172A] shrink-0 self-start lg:self-auto"
+              className="flex items-center gap-0.5 p-0.5 mb-1.5 rounded-xl bg-[#EFE6DA] dark:bg-[#0F172A] shrink-0 self-start lg:self-auto"
             >
               {(['all', 'A1', 'A2', 'B1', 'B2'] as const).map((lvl) => {
                 const active = levelFilter === lvl;
@@ -4445,10 +4445,10 @@ export function VideoTab({
                     type="button"
                     onClick={() => setLevelFilter(lvl)}
                     aria-pressed={active}
-                    className={`min-h-[30px] px-2.5 py-0.5 rounded-md text-[12.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`min-h-[30px] px-2.5 py-0.5 rounded-lg text-[12.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#FFFFFF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
-                        : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                        ? 'bg-[#FFFDF9] dark:bg-[#1E293B] text-[#C2410C] dark:text-[#60A5FA] shadow-xs'
+                        : 'text-[#68594D] dark:text-[#94A3B8] hover:text-[#1E1713] dark:hover:text-[#F1F5F9]'
                     }`}
                   >
                     {lvl === 'all' ? 'Mọi cấp' : lvl}
@@ -4459,10 +4459,10 @@ export function VideoTab({
           </div>
         )}
 
-        {/* Clean 3-Column Gallery */}
+        {/* Clean Warm-Editorial Gallery */}
         {hubMode === 'cinema' && (filteredVideos.length === 0 ? (
           <div className="studio-card rounded-2xl p-8 text-center space-y-3">
-            <p className="font-display-serif text-[19px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
+            <p className="font-video-display text-[21px] font-semibold text-[#1E1713] dark:text-[#F1F5F9]">
               Không tìm thấy video khớp bộ lọc hiện tại
             </p>
             <button
@@ -4473,7 +4473,7 @@ export function VideoTab({
                 setChannelFilter('all');
                 setLevelFilter('all');
               }}
-              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
+              className="min-h-[44px] px-5 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[15px] font-semibold cursor-pointer transition-colors"
             >
               Xem tất cả {allVideos.length} video
             </button>
@@ -4491,8 +4491,8 @@ export function VideoTab({
               : filteredVideos;
           return (
           <div className="space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#64748B] dark:text-[#94A3B8]">
-              <span className="font-display-serif text-[16px] font-bold text-[#0F172A] dark:text-[#F1F5F9] tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[14px] text-[#68594D] dark:text-[#9DA6B5]">
+              <span className="font-video-display text-[19px] font-semibold text-[#1E1713] dark:text-[#F5F2ED] tabular-nums">
                 {isSpotlightShown ? 'Khám phá thêm' : 'Thư viện bài học'} ({galleryVideos.length} bài)
               </span>
               <span className="text-[12.5px] tabular-nums">
@@ -4500,7 +4500,7 @@ export function VideoTab({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-5">
               {galleryVideos.map((video) => {
                 const done = completedVideoIds.includes(video.id);
                 const previewVocab = previewVocabByVideoId.get(video.id) ?? [];
@@ -4509,32 +4509,32 @@ export function VideoTab({
                     <button
                       type="button"
                       onClick={() => openVideo(video)}
-                      className="w-full h-full rounded-2xl studio-card text-left overflow-hidden hover:border-[#2563EB]/45 dark:hover:border-[#60A5FA]/45 hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col"
+                      className="w-full h-full rounded-[20px] studio-card text-left overflow-hidden hover:border-[#C2410C]/40 dark:hover:border-[#60A5FA]/45 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-22px_rgba(46,31,21,0.28)] transition-all cursor-pointer flex flex-col"
                     >
-                      <div className="relative w-full aspect-video bg-[#090D16] overflow-hidden">
+                      <div className="relative w-full aspect-video bg-[#18120E] overflow-hidden">
                         <img
                           src={video.coverImageUrl}
                           alt={video.titleVi}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-[1.035] transition-transform duration-300"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-80" />
-                        <div className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded bg-black/75 text-white text-[11px] font-mono font-semibold">
+                        <div className="absolute inset-0 bg-gradient-to-t from-[#1A120C]/55 via-transparent to-transparent opacity-85" />
+                        <div className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-[#1A120C]/80 backdrop-blur-xs text-[#FFFDF9] text-[11px] font-mono font-semibold">
                           {video.level}
                         </div>
-                        <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-white text-[11.5px] font-mono font-semibold tabular-nums">
+                        <div className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-[#1A120C]/82 backdrop-blur-xs text-[#FFFDF9] text-[11.5px] font-mono font-medium tabular-nums">
                           {formatPlaybackTime(video.durationSec)}
                         </div>
                       </div>
 
-                      <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+                      <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
                         <div className="flex items-start justify-between gap-2">
-                          <h2 className="font-display-serif text-[15.5px] font-bold text-[#0F172A] dark:text-[#F1F5F9] leading-snug line-clamp-2 group-hover:text-[#2563EB] dark:group-hover:text-[#60A5FA] transition-colors">
+                          <h2 className="font-video-display text-[16.5px] font-semibold text-[#1E1713] dark:text-[#F5F2ED] leading-[1.3] line-clamp-2 group-hover:text-[#C2410C] dark:group-hover:text-[#60A5FA] transition-colors">
                             {video.titleVi}
                           </h2>
                           {done && (
                             <CheckCircle2
-                              className="w-4 h-4 text-[#059669] dark:text-[#34D399] shrink-0 mt-0.5"
+                              className="w-4 h-4 text-[#0F766E] dark:text-[#34D399] shrink-0 mt-0.5"
                               aria-label="Đã hoàn thành"
                             />
                           )}
@@ -4542,21 +4542,21 @@ export function VideoTab({
 
                         <div className="space-y-1 pt-0.5">
                           {previewVocab.length > 0 && (
-                            <p className="text-[11.5px] text-[#64748B] dark:text-[#94A3B8] truncate">
+                            <p className="text-[12px] text-[#68594D] dark:text-[#9DA6B5] truncate">
                               {previewVocab.map((item, idx) => (
                                 <span key={item.word}>
-                                  {idx > 0 && <span className="text-[#94A3B8] mx-1">·</span>}
-                                  <strong className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                                  {idx > 0 && <span className="text-[#A89A8E] mx-1">·</span>}
+                                  <strong className="font-semibold text-[#1E1713] dark:text-[#F5F2ED]">
                                     {item.word}
                                   </strong>{' '}
-                                  <span className="font-mono text-[#2563EB] dark:text-[#60A5FA]">
+                                  <span className="video-ipa-token text-[#0F766E] dark:text-[#5EEAD4] text-[11px]">
                                     {item.phonetic}
                                   </span>
                                 </span>
                               ))}
                             </p>
                           )}
-                          <p className="text-[11.5px] font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                          <p className="text-[11.5px] font-medium text-[#7A6B5E] dark:text-[#94A3B8] tabular-nums">
                             {video.youtubeId ? 'YouTube' : 'Audio'} · {video.channelVi} · {video.cues.length} câu
                           </p>
                         </div>
@@ -4591,11 +4591,11 @@ export function VideoTab({
             aria-labelledby="all-notes-title"
             className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
           >
-            <div className="w-full max-w-lg rounded-2xl bg-[#FFFFFF] dark:bg-[#111827] border border-[var(--border-hairline)] p-5 space-y-4 shadow-xl max-h-[85dvh] flex flex-col">
+            <div className="w-full max-w-lg rounded-2xl bg-[#FFFDF9] dark:bg-[#111827] border border-[var(--border-hairline)] p-5 space-y-4 shadow-xl max-h-[85dvh] flex flex-col">
               <div className="flex items-center justify-between gap-3">
                 <h2
                   id="all-notes-title"
-                  className="font-display-serif text-[20px] font-bold text-[#0F172A] dark:text-[#F1F5F9]"
+                  className="font-video-display text-[21px] font-semibold text-[#1E1713] dark:text-[#F1F5F9]"
                 >
                   Câu hay đã ghim ({videoNotes.length})
                 </h2>
@@ -4603,7 +4603,7 @@ export function VideoTab({
                   type="button"
                   onClick={() => setShowAllNotesModal(false)}
                   aria-label="Đóng sổ ghi chú"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#64748B] dark:text-[#94A3B8] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] cursor-pointer"
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-[#68594D] dark:text-[#94A3B8] hover:bg-[#EFE6DA] dark:hover:bg-[#1E293B] cursor-pointer"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
@@ -4611,7 +4611,7 @@ export function VideoTab({
 
               <div className="overflow-y-auto divide-y divide-[var(--border-hairline)] pr-1 flex-1">
                 {videoNotes.length === 0 ? (
-                  <p className="text-[15px] text-[#64748B] dark:text-[#94A3B8] text-center py-8">
+                  <p className="text-[15px] text-[#68594D] dark:text-[#94A3B8] text-center py-8">
                     Chưa có câu ghi chú nào. Khi xem video, bấm nút <strong>+</strong> cạnh câu thoại để lưu câu tâm đắc.
                   </p>
                 ) : (
@@ -4623,7 +4623,7 @@ export function VideoTab({
                         className="py-3 first:pt-0 space-y-1.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13px] font-semibold text-[#2563EB] dark:text-[#60A5FA] truncate tabular-nums">
+                          <span className="text-[13px] font-semibold text-[#C2410C] dark:text-[#60A5FA] truncate tabular-nums">
                             {sourceVid?.titleVi || 'Video YouTube'} · {formatPlaybackTime(note.startSec)}
                           </span>
                           <div className="flex items-center gap-1 shrink-0">
@@ -4636,7 +4636,7 @@ export function VideoTab({
                                   pendingSeekRef.current = note.startSec;
                                   setCurrentTime(note.startSec);
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-[#2563EB]/10 dark:bg-[#60A5FA]/15 text-[#2563EB] dark:text-[#60A5FA] text-[12px] font-semibold cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-[#C2410C]/10 dark:bg-[#60A5FA]/15 text-[#C2410C] dark:text-[#60A5FA] text-[12px] font-semibold cursor-pointer"
                               >
                                 Xem đoạn này
                               </button>
@@ -4647,17 +4647,17 @@ export function VideoTab({
                               onClick={() =>
                                 setVideoNotes((prev) => prev.filter((n) => n.id !== note.id))
                               }
-                              className="p-1.5 rounded-lg text-[#64748B] dark:text-[#94A3B8] hover:text-[#E11D48] dark:hover:text-[#FB7185] cursor-pointer"
+                              className="p-1.5 rounded-lg text-[#68594D] dark:text-[#94A3B8] hover:text-[#BE123C] dark:hover:text-[#FB7185] cursor-pointer"
                             >
                               <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>
-                        <p className="text-[15px] font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+                        <p className="text-[15px] font-semibold text-[#1E1713] dark:text-[#F1F5F9]">
                           {note.en}
                         </p>
                         {note.vi && (
-                          <p className="text-[14px] text-[#64748B] dark:text-[#94A3B8]">{note.vi}</p>
+                          <p className="text-[14px] text-[#68594D] dark:text-[#94A3B8]">{note.vi}</p>
                         )}
                       </div>
                     );
@@ -4743,10 +4743,10 @@ export function VideoTab({
     const activeWordsClass =
       variant === 'stage'
         ? subFontSize === 'lg'
-          ? 'text-[20px] sm:text-[23px]'
+          ? 'text-[21px] sm:text-[24px]'
           : subFontSize === 'sm'
-            ? 'text-[16px] sm:text-[18px]'
-            : 'text-[18px] sm:text-[21px]'
+            ? 'text-[17px] sm:text-[19px]'
+            : 'text-[19px] sm:text-[22px]'
         : subFontSize === 'lg'
           ? 'text-[16.5px] sm:text-[17.5px]'
           : subFontSize === 'sm'
@@ -4763,7 +4763,7 @@ export function VideoTab({
       return (
         <div
           className={`leading-snug italic ${
-            isActive ? `${activeWordsClass} text-[#93C5FD]/80` : `${inactiveWordsClass} text-[#64748B]`
+            isActive ? `${activeWordsClass} text-[#9A3412]/75 dark:text-[#93C5FD]/80` : `${inactiveWordsClass} text-[#7A6B5E] dark:text-[#64748B]`
           }`}
         >
           Đang dịch sang tiếng Anh...
@@ -4776,7 +4776,7 @@ export function VideoTab({
 
     if (shouldShowIpa) {
       return (
-        <div className="flex flex-wrap items-end gap-x-2 gap-y-2 pt-0.5 leading-snug">
+        <div className="flex flex-wrap items-end gap-x-1.5 gap-y-2 pt-0.5 leading-snug font-video-sans">
           {tokens.map((tok, idx) => {
             if (!tok.isWord) {
               const trimmed = tok.text.trim();
@@ -4785,7 +4785,7 @@ export function VideoTab({
               return (
                 <span
                   key={`sep-${variant}-${cue.id}-${idx}`}
-                  className={`${activeWordsClass} font-semibold text-[#334155] dark:text-[#FDE68A]`}
+                  className={`${activeWordsClass} font-semibold text-[#4A3B31] dark:text-[#FDE68A]`}
                 >
                   {trimmed}
                 </span>
@@ -4803,9 +4803,9 @@ export function VideoTab({
             return (
               <span
                 key={`tok-${variant}-${cue.id}-${idx}`}
-                className="inline-flex flex-col items-center gap-0.5"
+                className="inline-flex flex-col items-start"
               >
-                <span className="text-[11px] font-mono text-[#2563EB] dark:text-[#60A5FA] leading-[1.25] pb-0.5 whitespace-nowrap select-none">
+                <span className="video-ipa-token text-[10.5px] text-[#0F766E] dark:text-[#5EEAD4] leading-[1.2] pb-0.5 whitespace-nowrap select-none">
                   {wordIpa || '\u00A0'}
                 </span>
                 <span className="inline-flex items-baseline whitespace-nowrap">
@@ -4818,16 +4818,16 @@ export function VideoTab({
                     }}
                     className={`inline text-left ${activeWordsClass} font-semibold leading-tight rounded-md px-0.5 -mx-0.5 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#FACC15] text-[#0B1220] px-1'
+                        ? 'bg-[#FDE68A] text-[#1E1713] px-1'
                         : variant === 'transcript'
-                          ? 'text-[#0B1220] dark:text-[#FBBF24] hover:bg-[#2563EB]/12 dark:hover:bg-[#FBBF24]/20'
-                          : 'text-[#0B1220] dark:text-white hover:bg-[#2563EB]/12 dark:hover:bg-[#2563EB]/35 hover:text-[#1D4ED8] dark:hover:text-[#DBEAFE]'
+                          ? 'text-[#1E1713] dark:text-[#FBBF24] hover:bg-[#C2410C]/10 dark:hover:bg-[#FBBF24]/20 hover:text-[#9A3412]'
+                          : 'text-[#1E1713] dark:text-white hover:bg-[#C2410C]/10 dark:hover:bg-[#2563EB]/35 hover:text-[#9A3412] dark:hover:text-[#DBEAFE]'
                     }`}
                   >
                     {tok.text}
                   </button>
                   {trailingPunct && (
-                    <span className={`${activeWordsClass} font-semibold text-[#334155] dark:text-[#FBBF24] select-none`}>
+                    <span className={`${activeWordsClass} font-semibold text-[#4A3B31] dark:text-[#FBBF24] select-none`}>
                       {trailingPunct}
                     </span>
                   )}
@@ -4841,10 +4841,10 @@ export function VideoTab({
 
     return (
       <div
-        className={`leading-relaxed ${
+        className={`leading-relaxed font-video-sans ${
           isActive
-            ? `${activeWordsClass} font-semibold text-[#0B1220] dark:text-white`
-            : `${inactiveWordsClass} font-medium text-[#475569] dark:text-[#CBD5E1]`
+            ? `${activeWordsClass} font-semibold text-[#1E1713] dark:text-white`
+            : `${inactiveWordsClass} font-medium text-[#4A3E36] dark:text-[#CBD5E1]`
         }`}
       >
         {tokens.map((tok, idx) => {
@@ -4874,10 +4874,10 @@ export function VideoTab({
               }}
               className={`inline rounded-[4px] transition-colors cursor-pointer ${
                 isSelected
-                  ? 'bg-[#FACC15] text-[#0B1220] px-1'
+                  ? 'bg-[#FDE68A] text-[#1E1713] px-1'
                   : isActive
-                    ? 'text-[#0B1220] dark:text-white hover:bg-[#2563EB]/12 dark:hover:bg-[#2563EB]/35 hover:text-[#1D4ED8] dark:hover:text-[#DBEAFE] px-[1px] -mx-[1px]'
-                    : 'text-[#475569] dark:text-[#CBD5E1] hover:text-[#0B1220] dark:hover:text-white hover:bg-slate-900/5 dark:hover:bg-white/10'
+                    ? 'text-[#1E1713] dark:text-white hover:bg-[#C2410C]/10 dark:hover:bg-[#2563EB]/35 hover:text-[#9A3412] dark:hover:text-[#DBEAFE] px-[1px] -mx-[1px]'
+                    : 'text-[#4A3E36] dark:text-[#CBD5E1] hover:text-[#1E1713] dark:hover:text-white hover:bg-[#2E1F15]/[0.05] dark:hover:bg-white/10'
               }`}
             >
               {tok.text}
@@ -5433,8 +5433,8 @@ export function VideoTab({
       aria-labelledby="player-video-title"
       className={
         stepMode === 'watch'
-          ? 'fixed inset-0 z-40 md:relative md:inset-auto md:z-auto md:min-h-[calc(100dvh-3.75rem)] bg-[#F3F3F0] dark:bg-[#070A12] text-[#0B1220] dark:text-[#F4F7FB] flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-8'
-          : 'min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col px-3 py-2.5 md:px-6 md:py-4 space-y-3'
+          ? 'fixed inset-0 z-40 md:relative md:inset-auto md:z-auto md:min-h-[calc(100dvh-3.75rem)] bg-[#FAF5EE] dark:bg-[#090B10] text-[#1E1713] dark:text-[#F5F2ED] flex flex-col pb-[env(safe-area-inset-bottom)] md:pb-8 font-video-sans'
+          : 'min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col px-3 py-2.5 md:px-6 md:py-4 space-y-3 font-video-sans'
       }
     >
       {/* NON-WATCH STEPS HEADER (Quiz / Shadow / Role play / Write) */}
@@ -5448,14 +5448,14 @@ export function VideoTab({
                 setIsPlaying(false);
                 setVideoScreen('detail');
               }}
-              className="min-h-[38px] px-2.5 py-1 rounded-xl inline-flex items-center gap-1.5 text-[#0F172A] dark:text-[#F1F5F9] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[14px] font-semibold cursor-pointer shrink-0"
+              className="min-h-[38px] px-2.5 py-1 rounded-xl inline-flex items-center gap-1.5 text-[#1E1713] dark:text-[#F1F5F9] hover:bg-[#EFE6DA] dark:hover:bg-[#1E293B] text-[14px] font-semibold cursor-pointer shrink-0"
             >
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Chi tiết</span>
             </button>
             <h1
               id="player-video-title"
-              className="font-display-serif text-[16px] sm:text-[18px] font-bold text-[#0F172A] dark:text-[#F1F5F9] truncate"
+              className="font-video-display text-[18px] sm:text-[20px] font-semibold text-[#1E1713] dark:text-[#F1F5F9] truncate"
             >
               {activeVideo.titleEn || activeVideo.titleVi}
             </h1>
@@ -5464,7 +5464,7 @@ export function VideoTab({
           <div
             role="tablist"
             aria-label="5 bước luyện video"
-            className="flex overflow-x-auto gap-1 p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#111827] border border-[var(--border-hairline)] min-w-0"
+            className="flex overflow-x-auto gap-1 p-1 rounded-xl bg-[#EFE6DA] dark:bg-[#111827] border border-[var(--border-hairline)] min-w-0"
           >
             {(
               [
@@ -5492,8 +5492,8 @@ export function VideoTab({
                   }}
                   className={`min-h-[34px] px-3 py-1 rounded-lg text-[13px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     active
-                      ? 'bg-white dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
-                      : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
+                      ? 'bg-[#FFFDF9] dark:bg-[#1E293B] text-[#C2410C] dark:text-[#60A5FA] shadow-xs'
+                      : 'text-[#68594D] dark:text-[#94A3B8] hover:text-[#1E1713] dark:hover:text-[#F1F5F9]'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -5505,7 +5505,7 @@ export function VideoTab({
         </div>
       )}
 
-      {/* SCREEN 3: MODERN eJOY DUAL-SUBTITLE CINEMA PLAYER */}
+      {/* SCREEN 3: WARM EDITORIAL DUAL-SUBTITLE CINEMA PLAYER */}
       {stepMode === 'watch' && (() => {
         const keyVocabList = extractVideoKeyVocabulary(
           activeVideo.cues,
@@ -5518,15 +5518,15 @@ export function VideoTab({
         const activeViBlurred = subMode === 'blur-vi' && !blurViRevealed;
 
         return (
-        <div className="flex-1 min-h-0 flex flex-col max-w-[1340px] mx-auto w-full bg-[#F3F3F0] dark:bg-[#070A12] text-[#0B1220] dark:text-[#F4F7FB] md:px-6 md:pt-4 gap-0 md:gap-3.5">
+        <div className="flex-1 min-h-0 flex flex-col max-w-[1340px] mx-auto w-full bg-[#FAF5EE] dark:bg-[#090B10] text-[#1E1713] dark:text-[#F5F2ED] md:px-6 md:pt-4 gap-0 md:gap-4">
           <h1 id="player-video-title" className="sr-only">
             {activeVideo.titleEn || activeVideo.titleVi}
           </h1>
 
-          {/* Top Bar: Clean Hualolend Header (Mobile merges Xong + Time + Scrubber + Count into 1 slim row) */}
-          <div className="flex flex-col gap-2 bg-white dark:bg-[#0F1523] md:bg-transparent md:dark:bg-transparent border-b border-slate-900/10 dark:border-white/10 md:border-b-0 shrink-0">
+          {/* Top Bar */}
+          <div className="flex flex-col gap-2 bg-[#FFFDF9] dark:bg-[#0F1523] md:bg-transparent md:dark:bg-transparent border-b border-[#2E1F15]/10 dark:border-white/10 md:border-b-0 shrink-0">
             <div className="h-12 md:h-auto px-3 md:px-0 flex items-center justify-between gap-2.5 md:gap-3">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -5541,7 +5541,7 @@ export function VideoTab({
                     setSelectedTapToken(null);
                     setVideoScreen('detail');
                   }}
-                  className="min-h-[34px] md:min-h-[36px] px-2 md:px-2.5 rounded-xl md:border md:border-slate-900/10 md:dark:border-white/10 md:bg-white md:dark:bg-[#0F1523] hover:border-[#2563EB]/45 text-[14px] md:text-[13.5px] font-semibold text-[#0B1220] dark:text-white inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                  className="min-h-[34px] md:min-h-[38px] px-2 md:px-3 rounded-xl md:border md:border-[#2E1F15]/12 md:dark:border-white/10 md:bg-[#FFFDF9] md:dark:bg-[#0F1523] hover:border-[#C2410C]/45 text-[14px] md:text-[13.5px] font-semibold text-[#1E1713] dark:text-white inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4 md:hidden" aria-hidden="true" />
                   <ArrowLeft className="hidden md:block w-4 h-4" aria-hidden="true" />
@@ -5550,7 +5550,7 @@ export function VideoTab({
 
                 {/* Mobile inline timeline scrubber directly inside top bar */}
                 <div className="flex md:hidden items-center gap-2 flex-1 min-w-0">
-                  <span className="text-[11.5px] font-mono text-[#566074] dark:text-[#94A3B8] tabular-nums shrink-0">
+                  <span className="text-[11.5px] font-mono text-[#68594D] dark:text-[#94A3B8] tabular-nums shrink-0">
                     {formatPlaybackTime(currentTime)}
                   </span>
                   <label htmlFor="video-scrubber-mobile" className="sr-only">
@@ -5564,19 +5564,19 @@ export function VideoTab({
                     step={0.5}
                     value={Math.min(currentTime, Math.max(1, effectiveDurationSec))}
                     onChange={(e) => seekPlaybackTo(Number(e.target.value), false)}
-                    className="flex-1 min-w-[60px] h-1.5 accent-[#2563EB] cursor-pointer"
+                    className="flex-1 min-w-[60px] h-1.5 video-range cursor-pointer"
                   />
                 </div>
 
                 {/* Desktop title + CEFR level */}
-                <div className="hidden md:flex min-w-0 items-center gap-2">
-                  <span className="font-mono text-[12px] font-bold text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+                <div className="hidden md:flex min-w-0 items-center gap-2.5">
+                  <span className="font-mono text-[12px] font-bold text-[#C2410C] dark:text-[#60A5FA] shrink-0">
                     {activeVideo.level}
                   </span>
-                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">
+                  <span className="text-[#C8B9AA] dark:text-slate-700" aria-hidden="true">
                     ·
                   </span>
-                  <p className="text-[16px] font-display-serif font-bold text-[#0B1220] dark:text-white truncate">
+                  <p className="text-[19px] font-video-display font-semibold text-[#1E1713] dark:text-white truncate">
                     {activeVideo.titleEn || activeVideo.titleVi}
                   </p>
                 </div>
@@ -5586,22 +5586,22 @@ export function VideoTab({
                 <button
                   type="button"
                   onClick={onGoToCapture}
-                  className="hidden sm:inline-flex min-h-[36px] px-3 rounded-xl border border-slate-900/10 dark:border-white/10 bg-white dark:bg-[#0F1523] hover:border-[#2563EB]/45 text-[12.5px] font-semibold text-[#334155] dark:text-slate-200 items-center gap-1.5 cursor-pointer transition-colors"
+                  className="hidden sm:inline-flex min-h-[38px] px-3 rounded-xl border border-[#2E1F15]/12 dark:border-white/10 bg-[#FFFDF9] dark:bg-[#0F1523] hover:border-[#C2410C]/45 text-[12.5px] font-semibold text-[#4A3B31] dark:text-slate-200 items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Camera className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                  <Camera className="w-3.5 h-3.5 text-[#0F766E] dark:text-[#60A5FA]" aria-hidden="true" />
                   <span>Camera</span>
                 </button>
-                <span className="lg:hidden text-[12px] font-mono font-medium text-[#566074] dark:text-[#94A3B8] tabular-nums shrink-0">
+                <span className="lg:hidden text-[12px] font-mono font-medium text-[#68594D] dark:text-[#94A3B8] tabular-nums shrink-0">
                   {Math.max(1, activeCueIndex + 1)}/{activeVideo.cues.length}
                 </span>
               </div>
             </div>
 
-            {/* Clean Hualo Video 5-Step Underline Ribbon (Desktop) */}
+            {/* Clean 5-Step Underline Ribbon (Desktop) */}
             <div
               role="tablist"
               aria-label="5 bước luyện video"
-              className="hidden lg:flex items-center gap-6 border-b border-slate-900/10 dark:border-white/10 shrink-0"
+              className="hidden lg:flex items-center gap-6 border-b border-[#2E1F15]/10 dark:border-white/10 shrink-0"
             >
               {(
                 [
@@ -5629,8 +5629,8 @@ export function VideoTab({
                     }}
                     className={`min-h-[38px] pb-2 text-[13.5px] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors border-b-2 -mb-px ${
                       active
-                        ? 'border-[#2563EB] dark:border-[#60A5FA] text-[#2563EB] dark:text-[#60A5FA] font-bold'
-                        : 'border-transparent text-[#566074] dark:text-[#94A3B8] font-medium hover:text-[#0B1220] dark:hover:text-white'
+                        ? 'border-[#C2410C] dark:border-[#60A5FA] text-[#C2410C] dark:text-[#60A5FA] font-bold'
+                        : 'border-transparent text-[#68594D] dark:text-[#9DA6B5] font-medium hover:text-[#1E1713] dark:hover:text-white'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -5679,7 +5679,7 @@ export function VideoTab({
                               setYtEmbedErrorCode(null);
                               setIsPlaying(true);
                             }}
-                            className="min-h-[34px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[12.5px] sm:text-[13.5px] font-semibold cursor-pointer transition-colors"
+                            className="min-h-[34px] sm:min-h-[40px] px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[12.5px] sm:text-[13.5px] font-semibold cursor-pointer transition-colors"
                           >
                             Nghe kèm phụ đề
                           </button>
@@ -5704,7 +5704,7 @@ export function VideoTab({
                       <button
                         type="button"
                         onClick={toggleMainPlayback}
-                        className="min-h-[36px] px-3.5 py-1 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer"
+                        className="min-h-[36px] px-3.5 py-1 rounded-full bg-[#C2410C] hover:bg-[#9A3412] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-semibold shadow-lg inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                         <span>Tiếp tục</span>
@@ -5760,21 +5760,21 @@ export function VideoTab({
                 </div>
               )}
 
-              {/* Desktop eJOY Interactive Dual-Subtitle Stage (directly beneath the video!) */}
+              {/* Desktop Interactive Dual-Subtitle Stage (directly beneath the video) */}
               {activeCue && subMode !== 'off' && (
-                <div className="hidden md:flex flex-col gap-2.5 rounded-2xl bg-white dark:bg-[#0F1523] border border-slate-900/10 dark:border-white/10 p-4 shadow-sm">
+                <div className="hidden md:flex flex-col gap-3 rounded-[22px] bg-[#FFFDF9] dark:bg-[#0F1523] border border-[#2E1F15]/10 dark:border-white/10 p-5 shadow-[0_12px_30px_-20px_rgba(46,31,21,0.18)]">
                   <div className="flex items-start justify-between gap-4">
-                    <div className="min-w-0 flex-1 space-y-2">
+                    <div className="min-w-0 flex-1 space-y-2.5">
                       {renderAlignedTranscriptEnglish(activeCue, true, 'stage')}
                       {(subMode === 'dual' || subMode === 'blur-vi') && activeCue.vi && (
                         <p
                           onClick={() => {
                             if (subMode === 'blur-vi') setBlurViRevealed((v) => !v);
                           }}
-                          className={`text-[15px] sm:text-[16px] leading-snug transition-all ${
+                          className={`text-[15.5px] sm:text-[16.5px] leading-relaxed font-video-sans transition-all ${
                             activeViBlurred
-                              ? 'text-[#64748B] dark:text-[#94A3B8] blur-[5px] hover:blur-none select-none cursor-pointer'
-                              : 'text-[#334155] dark:text-[#CBD5E1]'
+                              ? 'text-[#68594D] dark:text-[#94A3B8] blur-[5px] hover:blur-none select-none cursor-pointer'
+                              : 'text-[#9A3412] dark:text-[#CBD5E1] font-medium'
                           }`}
                         >
                           {activeCue.vi}
@@ -5792,7 +5792,7 @@ export function VideoTab({
                             speakEnglishWord(activeCue.en, playbackRate, { onError: onNoVoice }, dictAccent);
                           }
                         }}
-                        className="w-9 h-9 rounded-xl bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#2563EB] dark:text-[#93C5FD] flex items-center justify-center cursor-pointer transition-colors"
+                        className="w-9 h-9 rounded-xl bg-[#F4ECE0] dark:bg-white/8 hover:bg-[#EADDCB] dark:hover:bg-white/15 text-[#C2410C] dark:text-[#93C5FD] flex items-center justify-center cursor-pointer transition-colors"
                       >
                         <Volume2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -5810,8 +5810,8 @@ export function VideoTab({
                         title={activeBookmarked ? 'Đã ghim câu' : 'Ghim câu hay'}
                         className={`w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer transition-colors ${
                           activeBookmarked
-                            ? 'bg-[#10B981] text-white'
-                            : 'bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#334155] dark:text-white/85'
+                            ? 'bg-[#0F766E] text-white'
+                            : 'bg-[#F4ECE0] dark:bg-white/8 hover:bg-[#EADDCB] dark:hover:bg-white/15 text-[#4A3B31] dark:text-white/85'
                         }`}
                       >
                         {activeBookmarked ? (
@@ -5824,9 +5824,9 @@ export function VideoTab({
                   </div>
 
                   {/* Timeline + Unified Study Controls inside the Stage */}
-                  <div className="pt-2.5 border-t border-slate-900/[0.08] dark:border-white/10 space-y-2.5">
+                  <div className="pt-3 border-t border-[#2E1F15]/[0.08] dark:border-white/10 space-y-2.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="text-[12px] font-mono text-[#566074] dark:text-[#94A3B8] tabular-nums w-10 shrink-0">
+                      <span className="text-[12px] font-mono text-[#68594D] dark:text-[#94A3B8] tabular-nums w-10 shrink-0">
                         {formatPlaybackTime(currentTime)}
                       </span>
                       <label htmlFor="video-scrubber" className="sr-only">
@@ -5840,9 +5840,9 @@ export function VideoTab({
                         step={0.5}
                         value={Math.min(currentTime, Math.max(1, effectiveDurationSec))}
                         onChange={(e) => seekPlaybackTo(Number(e.target.value), false)}
-                        className="flex-1 h-1.5 accent-[#2563EB] cursor-pointer"
+                        className="flex-1 h-1.5 video-range cursor-pointer"
                       />
-                      <span className="text-[12px] font-mono text-[#566074] dark:text-[#94A3B8] tabular-nums w-10 text-right shrink-0">
+                      <span className="text-[12px] font-mono text-[#68594D] dark:text-[#94A3B8] tabular-nums w-10 text-right shrink-0">
                         {formatPlaybackTime(effectiveDurationSec)}
                       </span>
                     </div>
@@ -5853,7 +5853,7 @@ export function VideoTab({
                           type="button"
                           aria-label="Câu trước"
                           onClick={() => jumpToCue(Math.max(0, activeCueIndex - 1), true)}
-                          className="w-9 h-9 rounded-xl bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#0B1220] dark:text-white flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-9 h-9 rounded-xl bg-[#F4ECE0] dark:bg-white/8 hover:bg-[#EADDCB] dark:hover:bg-white/15 text-[#1E1713] dark:text-white flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <SkipBack className="w-4 h-4" aria-hidden="true" />
                         </button>
@@ -5861,7 +5861,7 @@ export function VideoTab({
                           type="button"
                           aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
                           onClick={toggleMainPlayback}
-                          className="min-w-[44px] h-9 px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          className="min-w-[44px] h-9 px-4 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors shadow-[0_6px_16px_-8px_rgba(194,65,12,0.6)]"
                         >
                           {isPlaying ? (
                             <Pause className="w-4 h-4" aria-hidden="true" />
@@ -5876,11 +5876,11 @@ export function VideoTab({
                           onClick={() =>
                             jumpToCue(Math.min(activeVideo.cues.length - 1, activeCueIndex + 1), true)
                           }
-                          className="w-9 h-9 rounded-xl bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#0B1220] dark:text-white flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-9 h-9 rounded-xl bg-[#F4ECE0] dark:bg-white/8 hover:bg-[#EADDCB] dark:hover:bg-white/15 text-[#1E1713] dark:text-white flex items-center justify-center cursor-pointer transition-colors"
                         >
                           <SkipForward className="w-4 h-4" aria-hidden="true" />
                         </button>
-                        <span className="text-[12px] text-[#566074] dark:text-[#94A3B8] tabular-nums pl-1.5">
+                        <span className="text-[12px] text-[#68594D] dark:text-[#94A3B8] tabular-nums pl-1.5">
                           Câu {Math.max(1, activeCueIndex + 1)}/{activeVideo.cues.length}
                         </span>
                       </div>
@@ -5892,8 +5892,8 @@ export function VideoTab({
                           aria-pressed={loopCue}
                           className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
                             loopCue
-                              ? 'bg-[#2563EB] text-white'
-                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                              ? 'bg-[#C2410C] dark:bg-[#2563EB] text-white'
+                              : 'bg-[#F4ECE0] dark:bg-white/8 text-[#4A3B31] dark:text-[#CBD5E1] hover:bg-[#EADDCB] dark:hover:bg-white/15'
                           }`}
                         >
                           <Repeat className="w-3.5 h-3.5" aria-hidden="true" />
@@ -5910,8 +5910,8 @@ export function VideoTab({
                           aria-pressed={autoPauseCue}
                           className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold cursor-pointer transition-colors ${
                             autoPauseCue
-                              ? 'bg-[#059669] text-white'
-                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                              ? 'bg-[#0F766E] text-white'
+                              : 'bg-[#F4ECE0] dark:bg-white/8 text-[#4A3B31] dark:text-[#CBD5E1] hover:bg-[#EADDCB] dark:hover:bg-white/15'
                           }`}
                         >
                           Tự dừng
@@ -5924,7 +5924,7 @@ export function VideoTab({
                               m === 'dual' ? 'blur-vi' : m === 'blur-vi' ? 'en' : m === 'en' ? 'off' : 'dual',
                             )
                           }
-                          className="min-h-[34px] px-2.5 rounded-lg bg-slate-900/[0.05] dark:bg-white/8 hover:bg-slate-900/10 dark:hover:bg-white/15 text-[#334155] dark:text-[#CBD5E1] text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          className="min-h-[34px] px-2.5 rounded-lg bg-[#F4ECE0] dark:bg-white/8 hover:bg-[#EADDCB] dark:hover:bg-white/15 text-[#4A3B31] dark:text-[#CBD5E1] text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
                         >
                           <Subtitles className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>
@@ -5945,8 +5945,8 @@ export function VideoTab({
                           aria-pressed={playbackRate !== 1}
                           className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold tabular-nums cursor-pointer transition-colors ${
                             playbackRate !== 1
-                              ? 'bg-[#2563EB] text-white'
-                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                              ? 'bg-[#C2410C] dark:bg-[#2563EB] text-white'
+                              : 'bg-[#F4ECE0] dark:bg-white/8 text-[#4A3B31] dark:text-[#CBD5E1] hover:bg-[#EADDCB] dark:hover:bg-white/15'
                           }`}
                         >
                           {playbackRate === 1 ? '1x' : `${playbackRate}x`}
@@ -5959,8 +5959,8 @@ export function VideoTab({
                           aria-label="Tùy chỉnh phụ đề"
                           className={`min-h-[34px] px-2.5 rounded-lg text-[12.5px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
                             showSubSettings
-                              ? 'bg-[#2563EB] text-white'
-                              : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                              ? 'bg-[#C2410C] dark:bg-[#2563EB] text-white'
+                              : 'bg-[#F4ECE0] dark:bg-white/8 text-[#4A3B31] dark:text-[#CBD5E1] hover:bg-[#EADDCB] dark:hover:bg-white/15'
                           }`}
                         >
                           <Settings className="w-3.5 h-3.5" aria-hidden="true" />
@@ -5974,25 +5974,25 @@ export function VideoTab({
 
               {/* Restore Subtitle Button when subMode === 'off' on desktop */}
               {subMode === 'off' && (
-                <div className="hidden md:flex items-center justify-between gap-3 rounded-2xl bg-white dark:bg-[#0F1523] border border-slate-900/10 dark:border-white/10 px-4 py-3 shadow-sm">
-                  <span className="text-[13.5px] text-[#566074] dark:text-[#94A3B8]">
+                <div className="hidden md:flex items-center justify-between gap-3 rounded-2xl bg-[#FFFDF9] dark:bg-[#0F1523] border border-[#2E1F15]/10 dark:border-white/10 px-4 py-3 shadow-xs">
+                  <span className="text-[13.5px] text-[#68594D] dark:text-[#94A3B8]">
                     Đang tắt phụ đề để luyện nghe thuần.
                   </span>
                   <button
                     type="button"
                     onClick={() => setSubMode('dual')}
-                    className="min-h-[34px] px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold cursor-pointer"
+                    className="min-h-[34px] px-3 rounded-lg bg-[#C2410C] hover:bg-[#9A3412] dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8] text-white text-[13px] font-semibold cursor-pointer"
                   >
                     Bật song ngữ
                   </button>
                 </div>
               )}
 
-              {/* Key Vocabulary Quick Lookup Row (Desktop — wrapped cleanly so zero words clip) */}
+              {/* Key Vocabulary Quick Lookup Row */}
               {keyVocabList.length > 0 && (
-                <div className="hidden md:block space-y-1">
-                  <div className="flex items-start gap-3 rounded-2xl bg-white dark:bg-[#0F1523] border border-slate-900/10 dark:border-white/10 px-4 py-2 shadow-xs">
-                    <span className="text-[12px] font-semibold text-[#566074] dark:text-[#94A3B8] shrink-0 pt-1">
+                <div className="hidden md:block space-y-1.5">
+                  <div className="flex items-start gap-3 rounded-2xl bg-[#FFFDF9] dark:bg-[#0F1523] border border-[#2E1F15]/10 dark:border-white/10 px-4 py-2.5 shadow-xs">
+                    <span className="text-[12px] font-semibold text-[#68594D] dark:text-[#94A3B8] shrink-0 pt-1">
                       Từ nổi bật:
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
@@ -6017,11 +6017,11 @@ export function VideoTab({
                                 },
                               );
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-slate-900/[0.045] dark:bg-white/8 hover:bg-[#2563EB]/12 dark:hover:bg-[#2563EB]/30 text-[12.5px] whitespace-nowrap cursor-pointer transition-colors"
+                            className="px-2.5 py-1 rounded-lg bg-[#F4ECE0] dark:bg-white/8 hover:bg-[#FDE6D2] dark:hover:bg-[#2563EB]/30 text-[12.5px] whitespace-nowrap cursor-pointer transition-colors"
                           >
-                            <span className="font-semibold text-[#0B1220] dark:text-white">{item.word}</span>
+                            <span className="font-semibold text-[#1E1713] dark:text-white">{item.word}</span>
                             {ipaText && (
-                              <span className="text-[#2563EB] dark:text-[#93C5FD]/85 font-mono text-[11px] ml-1.5">
+                              <span className="video-ipa-token text-[#0F766E] dark:text-[#5EEAD4] text-[11px] ml-1.5">
                                 {ipaText}
                               </span>
                             )}
@@ -6030,17 +6030,17 @@ export function VideoTab({
                       })}
                     </div>
                   </div>
-                  <p className="hidden lg:block text-[11.5px] text-[#64748B] px-1">
+                  <p className="hidden lg:block text-[11.5px] text-[#7A6B5E] dark:text-[#64748B] px-1">
                     Phím tắt: Space phát/dừng · ←/→ chuyển câu · R lặp câu · S đổi phụ đề · M ẩn/hiện Việt
                   </p>
                 </div>
               )}
             </div>
 
-            {/* RIGHT COLUMN: Cohesive Hualo Bilingual Scrolling Transcript Panel */}
-            <div className="lg:col-span-5 flex flex-col min-h-0 bg-white dark:bg-[#0F1523] md:rounded-2xl md:border md:border-slate-900/10 md:dark:border-white/10 overflow-hidden shadow-sm lg:max-h-[calc(100dvh-7.75rem)]">
+            {/* RIGHT COLUMN: Warm Editorial Bilingual Scrolling Transcript Panel */}
+            <div className="lg:col-span-5 flex flex-col min-h-0 bg-[#FFFDF9] dark:bg-[#0F1523] md:rounded-[22px] md:border md:border-[#2E1F15]/10 md:dark:border-white/10 overflow-hidden shadow-[0_12px_30px_-20px_rgba(46,31,21,0.18)] lg:max-h-[calc(100dvh-7.75rem)]">
               {/* Compact Single-Row Transcript Header */}
-              <div className="px-3 sm:px-4 py-2 bg-white dark:bg-[#0F1523] border-y md:border-t-0 border-slate-900/[0.08] dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
+              <div className="px-3 sm:px-4 py-2.5 bg-[#FFFDF9] dark:bg-[#0F1523] border-y md:border-t-0 border-[#2E1F15]/[0.08] dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   {isLiveGuideOnly && activeVideo.youtubeId ? (
                     <button
@@ -6051,22 +6051,22 @@ export function VideoTab({
                           currentTime > 5 ? Math.floor(currentTime) : 0,
                         )
                       }
-                      className="text-[12.5px] text-[#2563EB] dark:text-[#60A5FA] font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline whitespace-nowrap"
+                      className="text-[12.5px] text-[#C2410C] dark:text-[#60A5FA] font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline whitespace-nowrap"
                     >
                       <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                       <span>{generatingAiSubs ? 'Đang tạo...' : 'Tạo phụ đề AI'}</span>
                     </button>
                   ) : (
-                    <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-900/[0.05] dark:bg-white/[0.07]" role="tablist" aria-label="Lọc danh sách câu phụ đề">
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-[#EFE6DA] dark:bg-white/[0.07]" role="tablist" aria-label="Lọc danh sách câu phụ đề">
                       <button
                         type="button"
                         role="tab"
                         aria-selected={transcriptFilter === 'all'}
                         onClick={() => setTranscriptFilter('all')}
-                        className={`px-2 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
+                        className={`px-2.5 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
                           transcriptFilter === 'all'
-                            ? 'bg-[#2563EB] text-white'
-                            : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white'
+                            ? 'bg-[#C2410C] dark:bg-[#2563EB] text-white'
+                            : 'text-[#5C4E44] dark:text-[#94A3B8] hover:text-[#1E1713] dark:hover:text-white'
                         }`}
                       >
                         Tất cả ({activeVideo.cues.length})
@@ -6076,10 +6076,10 @@ export function VideoTab({
                         role="tab"
                         aria-selected={transcriptFilter === 'pinned'}
                         onClick={() => setTranscriptFilter('pinned')}
-                        className={`px-2 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
+                        className={`px-2.5 py-1 rounded-md text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
                           transcriptFilter === 'pinned'
-                            ? 'bg-[#10B981] text-white'
-                            : 'text-[#475569] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white'
+                            ? 'bg-[#0F766E] text-white'
+                            : 'text-[#5C4E44] dark:text-[#94A3B8] hover:text-[#1E1713] dark:hover:text-white'
                         }`}
                       >
                         Đã ghim ({notesForVideo.length})
@@ -6088,7 +6088,7 @@ export function VideoTab({
                   )}
                   {(ytCuesUpgrading || loadingNextChunk) && (
                     <Loader2
-                      className="w-3.5 h-3.5 animate-spin text-[#2563EB] dark:text-[#60A5FA] shrink-0"
+                      className="w-3.5 h-3.5 animate-spin text-[#C2410C] dark:text-[#60A5FA] shrink-0"
                       aria-label={ytCuesUpgrading ? 'Đang đồng bộ phụ đề' : 'Đang nạp đoạn tiếp'}
                     />
                   )}
@@ -6107,8 +6107,8 @@ export function VideoTab({
                     aria-expanded={showInlineTranscriptSearch}
                     className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
                       showInlineTranscriptSearch || transcriptQuery
-                        ? 'bg-[#2563EB] text-white'
-                        : 'bg-slate-900/[0.05] dark:bg-white/8 text-[#334155] dark:text-[#CBD5E1] hover:bg-slate-900/10 dark:hover:bg-white/15'
+                        ? 'bg-[#C2410C] dark:bg-[#2563EB] text-white'
+                        : 'bg-[#F4ECE0] dark:bg-white/8 text-[#4A3B31] dark:text-[#CBD5E1] hover:bg-[#EADDCB] dark:hover:bg-white/15'
                     }`}
                   >
                     <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -6121,10 +6121,10 @@ export function VideoTab({
                     onClick={() => setAutoScrollTranscript((v) => !v)}
                     className="inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
-                    <span className="text-[12px] font-medium text-[#475569] dark:text-[#CBD5E1] whitespace-nowrap">Tự cuộn</span>
+                    <span className="text-[12px] font-medium text-[#5C4E44] dark:text-[#CBD5E1] whitespace-nowrap">Tự cuộn</span>
                     <span
                       className={`relative inline-flex items-center w-9 h-5 rounded-full transition-colors ${
-                        autoScrollTranscript ? 'bg-[#2563EB]' : 'bg-slate-300 dark:bg-[#334155]'
+                        autoScrollTranscript ? 'bg-[#C2410C] dark:bg-[#2563EB]' : 'bg-[#D6C9BA] dark:bg-[#334155]'
                       }`}
                     >
                       <span
@@ -6138,11 +6138,11 @@ export function VideoTab({
               </div>
 
               {(showInlineTranscriptSearch || transcriptQuery || transcriptFilter === 'pinned') && (
-                <div className="px-3.5 sm:px-4 py-2 bg-[#F8FAFC] dark:bg-[#0B101B] border-b border-slate-900/[0.07] dark:border-white/[0.08] space-y-1.5 shrink-0">
+                <div className="px-3.5 sm:px-4 py-2 bg-[#FAF5EE] dark:bg-[#0B101B] border-b border-[#2E1F15]/[0.08] dark:border-white/[0.08] space-y-1.5 shrink-0">
                   {showInlineTranscriptSearch && (
                   <div className="relative">
                     <Search
-                      className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                      className="w-3.5 h-3.5 text-[#7A6B5E] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                       aria-hidden="true"
                     />
                     <input
@@ -6152,14 +6152,14 @@ export function VideoTab({
                       placeholder="Tìm từ tiếng Anh hoặc nghĩa tiếng Việt..."
                       aria-label="Tìm trong phụ đề song ngữ"
                       autoFocus
-                      className="w-full h-9 pl-8 pr-8 rounded-lg bg-white dark:bg-[#111827] border border-slate-900/15 dark:border-white/15 focus:border-[#2563EB] dark:focus:border-[#3B82F6] text-[13px] text-[#0B1220] dark:text-white placeholder:text-[#94A3B8] dark:placeholder:text-[#64748B] outline-none"
+                      className="w-full h-9 pl-8 pr-8 rounded-lg bg-[#FFFDF9] dark:bg-[#111827] border border-[#2E1F15]/14 dark:border-white/15 focus:border-[#C2410C] dark:focus:border-[#3B82F6] text-[13px] text-[#1E1713] dark:text-white placeholder:text-[#8E7E72] dark:placeholder:text-[#64748B] outline-none"
                     />
                     {transcriptQuery && (
                       <button
                         type="button"
                         onClick={() => setTranscriptQuery('')}
                         aria-label="Xóa từ khóa tìm phụ đề"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0B1220] dark:text-[#94A3B8] dark:hover:text-white p-1 cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[#68594D] hover:text-[#1E1713] dark:text-[#94A3B8] dark:hover:text-white p-1 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -6167,7 +6167,7 @@ export function VideoTab({
                   </div>
                 )}
                   {(transcriptQuery || transcriptFilter === 'pinned') && (
-                    <div className="text-[11.5px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+                    <div className="text-[11.5px] text-[#68594D] dark:text-[#94A3B8] tabular-nums">
                       Hiển thị {filteredTranscriptCues.length} câu
                     </div>
                   )}
@@ -6176,10 +6176,10 @@ export function VideoTab({
 
               {/* Optional Phrase Selection Strip */}
               {phraseMode && (
-                <div className="px-3.5 py-2 bg-amber-50 dark:bg-[#1E293B] border-b border-amber-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                <div className="px-3.5 py-2 bg-[#FEF3C7]/70 dark:bg-[#1E293B] border-b border-amber-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-amber-700 dark:text-[#FACC15] font-semibold shrink-0">Cụm từ:</span>
-                    <span className="text-[#0B1220] dark:text-white font-bold truncate">
+                    <span className="text-[#92400E] dark:text-[#FACC15] font-semibold shrink-0">Cụm từ:</span>
+                    <span className="text-[#1E1713] dark:text-white font-bold truncate">
                       {phraseTokens.length > 0
                         ? `"${phraseTokens.join(' ')}"`
                         : 'Chạm 2–4 từ liên tiếp'}
@@ -6203,7 +6203,7 @@ export function VideoTab({
                             },
                           );
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-[#FACC15] text-[#0B1220] font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-[#F59E0B] text-[#1E1713] font-bold cursor-pointer"
                       >
                         Tra cụm
                       </button>
@@ -6214,7 +6214,7 @@ export function VideoTab({
                         setPhraseMode(false);
                         setPhraseTokens([]);
                       }}
-                      className="px-2 py-1 rounded-lg bg-slate-900/10 dark:bg-white/10 text-[#0B1220] dark:text-white/80 cursor-pointer"
+                      className="px-2 py-1 rounded-lg bg-[#2E1F15]/10 dark:bg-white/10 text-[#1E1713] dark:text-white/80 cursor-pointer"
                     >
                       Xong
                     </button>
@@ -6231,17 +6231,17 @@ export function VideoTab({
                 onTouchMove={() => {
                   manualTranscriptScrollPauseUntilRef.current = Date.now() + 3500;
                 }}
-                className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-900/[0.07] dark:divide-white/[0.06] bg-white dark:bg-[#0F1523]"
+                className="flex-1 min-h-0 overflow-y-auto video-transcript-scroll divide-y divide-[#2E1F15]/[0.07] dark:divide-white/[0.06] bg-[#FFFDF9] dark:bg-[#0F1523]"
               >
                 {filteredTranscriptCues.length === 0 ? (
                   <div className="py-10 px-4 text-center space-y-2">
-                    <p className="text-[14px] text-[#566074] dark:text-[#94A3B8]">
+                    <p className="text-[14px] text-[#68594D] dark:text-[#94A3B8]">
                       {transcriptFilter === 'pinned' && !transcriptQuery
                         ? 'Bạn chưa ghim câu nào trong video này.'
                         : `Không tìm thấy câu khớp “${transcriptQuery}”.`}
                     </p>
                     {transcriptFilter === 'pinned' && !transcriptQuery && (
-                      <p className="text-[12.5px] text-[#64748B]">
+                      <p className="text-[12.5px] text-[#7A6B5E]">
                         Di chuột vào câu bất kỳ hoặc chạm nút + để lưu câu hay.
                       </p>
                     )}
@@ -6257,22 +6257,22 @@ export function VideoTab({
                         key={cue.id}
                         ref={isActive ? activeCueItemRef : undefined}
                         onClick={() => jumpToCue(index, true)}
-                        className={`group px-3.5 sm:px-4 py-3 transition-colors cursor-pointer ${
+                        className={`group px-3.5 sm:px-4 py-3.5 transition-colors cursor-pointer ${
                           isActive
-                            ? 'bg-[#2563EB]/[0.07] dark:bg-[#60A5FA]/[0.12]'
-                            : 'hover:bg-slate-900/[0.03] dark:hover:bg-white/[0.04]'
+                            ? 'bg-[#FDF2E6] dark:bg-[#60A5FA]/[0.12]'
+                            : 'hover:bg-[#FAF5EE] dark:hover:bg-white/[0.04]'
                         }`}
                       >
                         <div className="flex items-start gap-2.5">
                           <span
                             className={`text-[11px] font-mono tabular-nums pt-1 w-9 shrink-0 ${
-                              isActive ? 'text-[#2563EB] dark:text-[#60A5FA] font-bold' : 'text-[#94A3B8] dark:text-[#64748B]'
+                              isActive ? 'text-[#C2410C] dark:text-[#60A5FA] font-bold' : 'text-[#8E7E72] dark:text-[#64748B]'
                             }`}
                           >
                             {formatPlaybackTime(cue.startSec)}
                           </span>
 
-                          <div className="min-w-0 flex-1 space-y-1">
+                          <div className="min-w-0 flex-1 space-y-1.5">
                             {subMode !== 'off' && renderAlignedTranscriptEnglish(cue, isActive, 'transcript')}
 
                             {(subMode === 'dual' || subMode === 'blur-vi') && cue.vi && (
@@ -6283,10 +6283,10 @@ export function VideoTab({
                                     setBlurViRevealed((v) => !v);
                                   }
                                 }}
-                                className={`leading-snug transition-all ${
+                                className={`leading-snug font-video-sans transition-all ${
                                   isActive
-                                    ? 'text-[13.5px] sm:text-[14px] text-[#1D4ED8] dark:text-[#93C5FD]'
-                                    : 'text-[12.5px] text-[#64748B] dark:text-[#94A3B8]/80'
+                                    ? 'text-[13.5px] sm:text-[14px] text-[#9A3412] dark:text-[#93C5FD] font-medium'
+                                    : 'text-[13px] text-[#68594D] dark:text-[#94A3B8]/80'
                                 } ${
                                   isViBlurred && isActive
                                     ? 'blur-[4px] hover:blur-none select-none'
@@ -6309,10 +6309,10 @@ export function VideoTab({
                             aria-label={isBookmarked ? 'Bỏ ghim câu' : 'Ghim câu hay'}
                             className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 mt-0.5 cursor-pointer transition-all ${
                               isBookmarked
-                                ? 'bg-[#10B981] text-white opacity-100'
+                                ? 'bg-[#0F766E] text-white opacity-100'
                                 : isActive
-                                  ? 'bg-slate-900/[0.08] dark:bg-white/10 text-[#334155] dark:text-white hover:bg-slate-900/15 dark:hover:bg-white/20 opacity-100'
-                                  : 'bg-slate-900/[0.05] dark:bg-white/5 text-[#64748B] dark:text-[#94A3B8] hover:text-[#0B1220] dark:hover:text-white opacity-0 group-hover:opacity-100'
+                                  ? 'bg-[#2E1F15]/[0.08] dark:bg-white/10 text-[#4A3B31] dark:text-white hover:bg-[#2E1F15]/14 dark:hover:bg-white/20 opacity-100'
+                                  : 'bg-[#2E1F15]/[0.05] dark:bg-white/5 text-[#68594D] dark:text-[#94A3B8] hover:text-[#1E1713] dark:hover:text-white opacity-0 group-hover:opacity-100'
                             }`}
                           >
                             {isBookmarked ? (
@@ -6328,12 +6328,12 @@ export function VideoTab({
                 )}
 
                 {activeVideo.hasMoreChunks && activeVideo.youtubeId && (
-                  <div className="p-3 bg-white dark:bg-[#0F1523]">
+                  <div className="p-3 bg-[#FFFDF9] dark:bg-[#0F1523]">
                     <button
                       type="button"
                       disabled={loadingNextChunk}
                       onClick={() => void handleLoadNextYoutubeChunk()}
-                      className="w-full min-h-[40px] rounded-xl border border-slate-900/15 dark:border-white/15 text-[#2563EB] dark:text-[#60A5FA] text-[13px] font-semibold cursor-pointer hover:bg-slate-900/[0.04] dark:hover:bg-white/5 disabled:opacity-50"
+                      className="w-full min-h-[40px] rounded-xl border border-[#2E1F15]/14 dark:border-white/15 text-[#C2410C] dark:text-[#60A5FA] text-[13px] font-semibold cursor-pointer hover:bg-[#FAF5EE] dark:hover:bg-white/5 disabled:opacity-50"
                     >
                       {loadingNextChunk
                         ? 'Đang nạp tiếp phụ đề...'
@@ -6347,14 +6347,14 @@ export function VideoTab({
 
           {/* Expandable Settings Drawer (when Tùy chỉnh tapped) */}
           {showSubSettings && (
-            <div className="px-4 py-3 bg-white dark:bg-[#0F1523] md:rounded-2xl border border-slate-900/10 dark:border-white/10 shadow-sm space-y-3">
+            <div className="px-4 py-3 bg-[#FFFDF9] dark:bg-[#0F1523] md:rounded-2xl border border-[#2E1F15]/10 dark:border-white/10 shadow-sm space-y-3">
               <div className="flex flex-wrap items-center gap-2 text-[13px]">
                 <button
                   type="button"
                   onClick={() => setShowSubIpa((v) => !v)}
                   aria-pressed={showSubIpa}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold cursor-pointer ${
-                    showSubIpa ? 'bg-[#2563EB] text-white' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
+                    showSubIpa ? 'bg-[#C2410C] dark:bg-[#2563EB] text-white' : 'bg-[#F4ECE0] dark:bg-white/10 text-[#4A3B31] dark:text-[#CBD5E1]'
                   }`}
                 >
                   {showSubIpa ? 'IPA trên chữ: Bật' : 'IPA trên chữ: Tắt'}
@@ -6369,7 +6369,7 @@ export function VideoTab({
                   }}
                   aria-pressed={autoPauseCue}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold cursor-pointer ${
-                    autoPauseCue ? 'bg-[#059669] text-white' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
+                    autoPauseCue ? 'bg-[#0F766E] text-white' : 'bg-[#F4ECE0] dark:bg-white/10 text-[#4A3B31] dark:text-[#CBD5E1]'
                   }`}
                 >
                   Tự dừng hết câu
@@ -6380,7 +6380,7 @@ export function VideoTab({
                   onClick={() =>
                     setSubFontSize((s) => (s === 'sm' ? 'md' : s === 'md' ? 'lg' : 'sm'))
                   }
-                  className="min-h-[34px] px-3 rounded-lg bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-white/90 font-medium inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[34px] px-3 rounded-lg bg-[#F4ECE0] dark:bg-white/10 text-[#4A3B31] dark:text-white/90 font-medium inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Type className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Cỡ chữ: {subFontSize === 'sm' ? 'Nhỏ' : subFontSize === 'lg' ? 'Lớn' : 'Vừa'}</span>
@@ -6394,7 +6394,7 @@ export function VideoTab({
                   }}
                   aria-pressed={phraseMode}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold cursor-pointer ${
-                    phraseMode ? 'bg-[#FACC15] text-[#0B1220]' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
+                    phraseMode ? 'bg-[#FDE68A] text-[#1E1713]' : 'bg-[#F4ECE0] dark:bg-white/10 text-[#4A3B31] dark:text-[#CBD5E1]'
                   }`}
                 >
                   Ghép cụm từ
@@ -6416,7 +6416,7 @@ export function VideoTab({
                     }
                   }}
                   className={`min-h-[34px] px-3 rounded-lg font-semibold tabular-nums cursor-pointer ${
-                    loopEndSec !== null ? 'bg-[#FACC15] text-[#0B1220]' : 'bg-slate-900/[0.06] dark:bg-white/10 text-[#334155] dark:text-[#CBD5E1]'
+                    loopEndSec !== null ? 'bg-[#FDE68A] text-[#1E1713]' : 'bg-[#F4ECE0] dark:bg-white/10 text-[#4A3B31] dark:text-[#CBD5E1]'
                   }`}
                 >
                   {loopEndSec !== null

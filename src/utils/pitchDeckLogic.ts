@@ -29,9 +29,9 @@ export const DEFAULT_PITCH_CUSTOM_FIELDS: PitchCustomFields = {
   speakerAName: 'Bạn cùng đội',
   speakerBName: 'Tôi',
   membersLine: 'Cập nhật tên & vai trò 2 thành viên tại mục Tùy chỉnh trước khi lên sân khấu',
-  surveyNote: 'Chưa điền số liệu khảo sát — nhập kết quả thật nếu đội đã hỏi người dùng',
-  targetCustomer: 'Phụ huynh & học sinh THCS/THPT muốn học tiếng Anh thực tế, ít xao nhãng',
-  pricingNote: 'Miễn phí giới hạn lượt quét/ngày; gói thuê bao tháng cập nhật theo chi phí API thực tế',
+  surveyNote: 'Chưa khảo sát người dùng ngoài đời — sẽ thử với 10–20 học sinh/giáo viên',
+  targetCustomer: 'Giai đoạn đầu: trung tâm Anh ngữ mua cho học viên. Giai đoạn sau: phụ huynh & người học cá nhân.',
+  pricingNote: 'Chưa chốt giá — cho dùng thử miễn phí giới hạn lượt quét, chốt gói trả phí sau khi đo chi phí AI & hỏi khách hàng thật.',
 };
 
 export const PITCH_CUSTOM_STORAGE_KEY = 'hualolend_pitch_custom_v2';

@@ -11,6 +11,7 @@ import type {
   VocabCard,
   Wordbook,
 } from '../types/card';
+import { DEFAULT_MAX_SCENE_OBJECTS, clampMaxSceneObjects } from './sceneConfig';
 import { buildDefaultWordbooks } from './wordbookLogic';
 
 const KEYS = {
@@ -32,6 +33,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   speechSpeed: 'normal',
   reminderEnabled: false,
   reminderTime: '20:00',
+  maxSceneObjects: DEFAULT_MAX_SCENE_OBJECTS,
 };
 
 export const DEFAULT_PROGRESS: UserProgress = {
@@ -163,6 +165,7 @@ export function loadSettingsFromStorage(): AppSettings {
           : 'normal',
       reminderEnabled: Boolean(parsed.reminderEnabled),
       reminderTime: validTime,
+      maxSceneObjects: clampMaxSceneObjects(parsed.maxSceneObjects),
     };
   } catch {
     return DEFAULT_SETTINGS;

@@ -16,6 +16,7 @@ export type PitchSlideId =
   | 'compare'
   | 'roadmap_biz'
   | 'plan_close'
+  | 'one_pager'
   | 'mvp'
   | 'qa';
 
@@ -143,28 +144,42 @@ export const PITCH_SLIDES: PitchSlideMeta[] = [
   {
     id: 'roadmap_biz',
     indexLabel: '06',
-    sectionLabel: 'Lộ trình & Kinh doanh',
-    title: 'Phần mềm trước, thiết bị sau — doanh thu rõ ràng',
-    subtitle: 'Kiểm chứng nhu cầu bằng MVP web với chi phí thấp trước khi đóng gói phần cứng.',
-    durationSec: 55,
+    sectionLabel: 'Khách hàng & Hướng đi',
+    title: 'Phần mềm chạy trước — thiết bị riêng đi sau',
+    subtitle: 'Dùng bản web để thử nghiệm ít tốn kém, rõ người trả tiền và trung thực về giá.',
+    durationSec: 50,
     includeInMain: true,
     speakerRole: 'B',
     speakerScript:
-      'Thay vì vội sản xuất phần cứng tốn kém ngay từ đầu, nhóm đi theo 2 chặng: chặng hiện tại là MVP phần mềm chạy trên điện thoại và máy tính để kiểm chứng hành vi người dùng thật; chặng sau mới mô phỏng, chốt linh kiện (BOM) và đóng gói thành thiết bị camera học tập cầm tay không mạng xã hội. Về doanh thu, giai đoạn đầu đi theo mô hình Freemium/SaaS — giới hạn lượt quét miễn phí mỗi ngày để kiểm soát trực tiếp chi phí API AI, gói trả phí mở rộng lượt quét và luyện nói. Khi có thiết bị sẽ mở rộng sang Hardware + SaaS và hợp tác trung tâm Anh ngữ.',
-    speakerTip: 'Chủ động nói rõ cách kiểm soát chi phí AI và lý do chưa làm phần cứng vội — điểm cộng lớn với Hội đồng.',
+      'Thay vì làm thiết bị phần cứng tốn kém ngay từ đầu, nhóm đi theo 2 chặng: hiện tại là ứng dụng web chạy trên điện thoại và máy tính để thử xem học sinh có thích và quay lại học không; khi đã ổn định mới làm thiết bị camera cầm tay không mạng xã hội để phụ huynh yên tâm. Về khách hàng, giai đoạn đầu tụi em hướng tới các trung tâm Anh ngữ mua cho học viên, sau đó mở rộng sang phụ huynh và người học cá nhân. Giá bán chính thức sẽ chốt sau khi khảo sát thật — trước mắt cho dùng thử miễn phí giới hạn lượt quét để kiểm soát chi phí AI.',
+    speakerTip: 'Nói đơn giản bằng tiếng Việt đời thường, trung thực là giá sẽ chốt sau khi cho người dùng thử thật.',
   },
   {
     id: 'plan_close',
     indexLabel: '07',
-    sectionLabel: 'Kế hoạch & Kết thúc',
-    title: 'Sẵn sàng bước vào giai đoạn thử nghiệm thực tế',
-    subtitle: 'Lộ trình 6 tháng tới và những hỗ trợ nhóm đang tìm từ mentor.',
-    durationSec: 35,
+    sectionLabel: 'Kết quả & Kế hoạch',
+    title: 'Đã đo thử bước đầu — sẵn sàng thử cùng người dùng thật',
+    subtitle: 'Ghi nhận cả kết quả đạt được lẫn lỗi còn tồn tại, kèm 3 bước trong 6 tháng tới.',
+    durationSec: 45,
     includeInMain: true,
     speakerRole: 'B',
     speakerScript:
-      'Trong 6 tháng tới, nhóm tập trung 3 cột mốc: hai tháng đầu chạy thử với nhóm người dùng thật để đo tỷ lệ quay lại học; tháng 3 đến 4 chốt định giá và mô phỏng thiết kế linh kiện trước khi đặt mạch PCB; tháng 5 đến 6 thử nghiệm nhóm nhỏ hoặc lớp học đối tác. Tụi em rất mong nhận được góp ý từ các thầy cô và mentor về EdTech, thiết kế phần cứng IoT và kiểm chứng thị trường. Cảm ơn Ban Giám khảo — nhóm em xin sẵn sàng bước vào phần phản biện ạ!',
-    speakerTip: 'Đọc chắc nhịp, kết gọn và giữ nguyên slide này hoặc bấm phím Q sang phụ lục hỏi đáp.',
+      'Tính đến ngày 27/12/2026, nhóm đã chạy thử thật trên hệ thống: 118 trên 118 bài kiểm thử tự động đạt, 5 trên 5 ảnh 1 vật nhận diện đúng trong 1,6 đến 2,9 giây, 5 trên 5 ảnh cảnh khoanh đủ 4 vật mỗi ảnh, và đọc chữ trên trang sách mất 3,2 giây. Nhóm cũng thẳng thắn ghi nhận 1 trường hợp ảnh biểu đồ ít chữ bị phản hồi chậm để ưu tiên sửa. Trong 6 tháng tới: tháng 1–2 cho 10–20 học sinh và giáo viên dùng thử và sửa lỗi đọc chậm; tháng 3–4 đo chi phí AI thực tế và hỏi mức giá phù hợp; tháng 5–6 thử nghiệm mẫu cầm tay và lớp học nhỏ. Cảm ơn Ban Giám khảo ạ!',
+    speakerTip: 'Chỉ vào dãy số liệu thật trên màn hình rồi nhấn mạnh mình đã chủ động phát hiện 1 điểm cần cải thiện.',
+  },
+  {
+    id: 'one_pager',
+    indexLabel: '08',
+    sectionLabel: 'Slide tổng',
+    title: '{{BRAND}} — Tất cả trong một trang trình bày',
+    subtitle: 'Chụp thế giới quanh bạn — biến đồ vật thành hình hoạt họa & bài học tiếng Anh ngay tại chỗ.',
+    durationSec: 60,
+    includeInMain: true,
+    speakerRole: 'B',
+    handoffCue: 'Có thể dùng riêng slide 08 này để thuyết trình trọn vẹn cả dự án trong 60–90 giây.',
+    speakerScript:
+      'Tóm gọn toàn bộ {{BRAND}} trong 1 trang duy nhất: học sinh thường học từ nhưng gặp đồ vật thật lại quên và dễ xao nhãng khi cầm điện thoại. {{BRAND}} giải quyết bằng 3 phần đã chạy thực tế: Camera AI có linh vật Lumi đồng hành, tự thay đồ vật bằng hình hoạt họa rực rỡ trên nền màu để nhớ lâu trong khi ảnh gốc vẫn nằm gọn ở góc nhỏ; Hualo Video học qua video song ngữ kèm phiên âm IPA; và sổ ôn tập lặp lại ngắt quãng. Khác app dịch chỉ tra 1 giây, ở đây mọi vật thật đều thành bài học khép kín. Nhóm đã kiểm thử thật 118/118 bài tự động, 5/5 ảnh 1 vật và 5/5 ảnh cảnh đủ 4 vật, đồng thời ghi nhận 1 ca OCR biểu đồ chậm để sửa. Giai đoạn đầu hướng tới trung tâm Anh ngữ rồi mở rộng sang phụ huynh, học sinh và thiết bị cầm tay không mạng xã hội. Bước tiếp theo là cho 10–20 người dùng thử thật, đo chi phí AI và chốt mức giá phù hợp. Cảm ơn thầy cô và Ban Giám khảo!',
+    speakerTip: 'Chỉ cần liếc 4 ô trên màn hình (Vấn đề · Sản phẩm · Số đo thật · Hướng đi) là nói trôi chảy cả bài không cần học thuộc.',
   },
 
   // ---- PHỤ LỤC DỰ PHÒNG CHO PHẦN PHẢN BIỆN ----
@@ -234,23 +249,23 @@ export const PITCH_MVP_MODULES: Array<{
   route: 'camera' | 'video' | 'pdf' | 'extension' | 'review' | 'learn';
 }> = [
   {
-    title: 'Camera Learning Studio',
-    summary: '3 tab Từ vựng, Cả cảnh và Luyện nhanh (trắc nghiệm + mic + giọng US/UK 0.7x/1.0x).',
+    title: 'Camera AI + Lumi & Hoạt họa',
+    summary: 'Khung chụp lớn có linh vật Lumi chuyển động, tự thay đồ vật bằng hình hoạt họa nền màu (ảnh gốc giữ ở góc nhỏ) kèm IPA & phát âm.',
     route: 'camera',
   },
   {
-    title: 'Video song ngữ & Shorts 15s',
-    summary: 'Tìm lời thoại, ghim câu, tốc độ 0.5x–1.5x, chế độ đọc và nghe câu lặp lại.',
+    title: 'Hualo Video song ngữ',
+    summary: 'Tìm lời thoại, ghim câu, phiên âm IPA giữa câu đang phát, tốc độ chậm và lặp lại câu.',
     route: 'video',
   },
   {
-    title: 'PDF Reader & Chrome Extension',
-    summary: 'Đọc tài liệu tiếng Anh, tra nhanh và đồng bộ từ vựng về thẳng sổ từ cá nhân.',
+    title: 'Đọc tài liệu PDF & Tiện ích trình duyệt',
+    summary: 'Đọc tài liệu tiếng Anh, tra nghĩa nhanh và đồng bộ từ vựng về thẳng sổ từ cá nhân.',
     route: 'pdf',
   },
   {
     title: 'Ôn tập FSRS & Lộ trình học',
-    summary: 'Lặp lại ngắt quãng FSRS, trò chơi ôn từ, lộ trình chủ đề và đồng bộ Cloud.',
+    summary: 'Lặp lại ngắt quãng FSRS, bộ sưu tập từ gọn dễ nhìn, lộ trình chủ đề và đồng bộ Cloud.',
     route: 'review',
   },
 ];
@@ -282,19 +297,19 @@ export const PITCH_QA_ITEMS: PitchQaItem[] = [
   },
   {
     id: 'qa-users',
-    question: 'Đội đã có bao nhiêu người dùng thử và đã cải tiến gì?',
-    shortAnswer: 'Nêu trung thực số người đã test thật của đội, rồi kể ngay 1 cải tiến thực tế đã làm xong.',
+    question: 'Đội đã kiểm thử và có số liệu gì chưa?',
+    shortAnswer: 'Đã chạy 118/118 bài kiểm thử tự động đạt và đo thử trên bộ ảnh mẫu nội bộ (chưa giả lập khảo sát người dùng ngoài đời).',
     detail:
-      'Ví dụ thật: khi tự đánh giá lại trải nghiệm Camera AI, đội nhận ra vừa quét xong khung chat che mất thông tin và nội dung hay bị giấu trong nút thu gọn — nên đã dựng lại hẳn màn hình 2 cột mở sẵn 3 tab học.',
-    keywords: ['người dùng', 'test', 'khảo sát', 'phản hồi', 'cải tiến'],
+      'Ngày 27/12/2026: 5/5 ảnh 1 vật nhận diện đúng (~1,6–2,9s), 5/5 ảnh cảnh khoanh đủ 4 vật/ảnh (~2,6–3,4s), OCR trang sách 3,2s (192 ký tự). Đội ghi nhận 1 ca ảnh biểu đồ phản hồi chậm (143,8s) để khắc phục ngay trước khi thử nghiệm 10–20 học sinh và giáo viên.',
+    keywords: ['người dùng', 'test', 'khảo sát', 'phản hồi', 'cải tiến', 'số đo'],
   },
   {
     id: 'qa-accuracy',
-    question: 'Nếu AI nhận nhầm vật hoặc đặt khung lệch trên ảnh thì sao?',
-    shortAnswer: 'Người dùng chọn chính xác từng vật qua dải ảnh nhỏ ngay dưới khung hình hoặc quét lại chế độ 1 vật.',
+    question: 'Nếu AI nhận nhầm vật hoặc đọc chữ chậm thì sao?',
+    shortAnswer: 'Người dùng chọn lại từng vật ngay dưới khung hình, đổi sang chế độ 1 vật và luôn xem lại ảnh gốc ở góc nhỏ.',
     detail:
-      'Bản hiện tại chỉ làm nổi bật duy nhất 1 khung đang chọn để tránh chồng chéo và tách rõ chế độ 1 vật / cả cảnh / đọc chữ (OCR) giúp giảm sai sót trong bối cảnh nhiều đồ vật.',
-    keywords: ['nhầm', 'ai', 'accuracy', 'chính xác', 'khung', 'camera'],
+      'App tách rõ 3 chế độ (Cảnh / 1 vật / OCR), thay đồ vật bằng hình hoạt họa dễ nhớ nhưng giữ nguyên ảnh gốc ở góc nhỏ để đối chiếu. Đội sẽ đặt giới hạn thời gian chờ và tối ưu chế độ OCR cho ảnh ít chữ.',
+    keywords: ['nhầm', 'ai', 'accuracy', 'chính xác', 'khung', 'camera', 'ocr'],
   },
   {
     id: 'qa-priority',

@@ -55,6 +55,8 @@ import {
   upsertUserProfileToCloud,
   upsertWordbookToCloud,
 } from './utils/cloudSync';
+import { prefetchCartoonSvg } from './utils/cartoonArtCache';
+import { resolveCartoonMotif } from './utils/cartoonCard';
 import {
   addCardToDeck,
   isCardInDeck,
@@ -579,6 +581,9 @@ export default function App() {
       };
       setCards((prev) => addCardToDeck(prev, newCard));
       setProgress((prev) => recordActivityProgress(prev, 15, 1));
+      if (resolveCartoonMotif(newCard.word, newCard.meaningVi) === 'photo-pop') {
+        prefetchCartoonSvg(newCard.word, newCard.meaningVi);
+      }
       if (firebaseUser && firebaseUser.emailVerified) {
         void upsertCardToCloud(firebaseUser.uid, newCard);
       }
@@ -1311,8 +1316,12 @@ export default function App() {
     );
   }
 
+  const isVideoView = !showingPublicPage && currentRoute !== 'pdf' && activeTab === 'video';
+
   return (
-    <div className="min-h-dvh w-full bg-optical-shell text-[#0F172A] dark:text-[#F1F5F9] flex flex-col">
+    <div
+      className={`min-h-dvh w-full bg-optical-shell text-[#0F172A] dark:text-[#F1F5F9] flex flex-col${isVideoView ? ' video-studio-theme' : ''}`}
+    >
       {showingPublicPage ? (
         <PublicHeader
           activeRoute={currentRoute}
@@ -1422,6 +1431,8 @@ export default function App() {
               wordbooks={wordbooks}
               recentCameraCards={recentCameraCards}
               defaultSpeechSpeed={settings.speechSpeed}
+              maxSceneObjects={settings.maxSceneObjects}
+              onOpenSettings={() => setActiveTab('settings')}
               huntTarget={huntTarget}
               onClearHuntTarget={() => setHuntTarget(null)}
               onCompleteHuntTarget={handleCompleteHuntTarget}

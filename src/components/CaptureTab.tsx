@@ -14,7 +14,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from 'react';
 import type {
   CapturePhase,
   DefinedWordResult,
@@ -38,10 +38,15 @@ import {
 } from '../utils/imageCrop';
 import { tokenizeReadingPassage } from '../utils/practiceLogic';
 import { defineWordFast } from '../utils/quickDefineClient';
+import {
+  SCENE_FALLBACK_BOXES,
+  clampMaxSceneObjects,
+  readStoredMaxSceneObjects,
+} from '../utils/sceneConfig';
 import { speakEnglishWord } from '../utils/speech';
 import { CameraLearningStudio } from './CameraLearningStudio';
 import { CaptureConversationPanel, type CaptureChatContext } from './CaptureConversationPanel';
-import { LumiCameraOverlay } from './LumiCameraOverlay';
+import { LumiCameraOverlay, type LumiPoint } from './LumiCameraOverlay';
 import { ResultCard } from './ResultCard';
 
 interface CaptureTabProps {
@@ -58,6 +63,8 @@ interface CaptureTabProps {
   wordbooks: Wordbook[];
   recentCameraCards: VocabCard[];
   defaultSpeechSpeed: SpeechSpeed;
+  maxSceneObjects?: number;
+  onOpenSettings?: () => void;
   onSaveCard: (card: IdentifiedCandidate) => void;
   onSaveBatchCards: (cards: IdentifiedCandidate[]) => void;
   onRecordSpeakingPractice: () => void;
@@ -85,6 +92,8 @@ export function CaptureTab({
   wordbooks,
   recentCameraCards,
   defaultSpeechSpeed,
+  maxSceneObjects,
+  onOpenSettings,
   onSaveCard,
   onSaveBatchCards,
   onRecordSpeakingPractice,
@@ -104,10 +113,16 @@ export function CaptureTab({
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const [scanMode, setScanMode] = useState<'scene' | 'single' | 'ocr'>('scene');
-  const [maxSceneLabels, setMaxSceneLabels] = useState<2 | 3 | 4>(4);
-  const [sceneSlowSpeed, setSceneSlowSpeed] = useState<boolean>(
-    defaultSpeechSpeed === 'slow',
+  const maxSceneLabels = useMemo(
+    () =>
+      clampMaxSceneObjects(
+        typeof maxSceneObjects === 'number'
+          ? maxSceneObjects
+          : readStoredMaxSceneObjects(),
+      ),
+    [maxSceneObjects],
   );
+  const [sceneSlowSpeed] = useState<boolean>(defaultSpeechSpeed === 'slow');
   const [sceneResult, setSceneResult] = useState<SceneIdentifyResult | null>(null);
   const [croppedSceneImages, setCroppedSceneImages] = useState<Record<number, string>>({});
   const [selectedSceneWordIdx, setSelectedSceneWordIdx] = useState<number>(0);
@@ -121,8 +136,19 @@ export function CaptureTab({
   const [isFlashing, setIsFlashing] = useState(false);
   const [showPermissionHelp, setShowPermissionHelp] = useState(false);
   const [canRetrySameImage, setCanRetrySameImage] = useState(false);
+  const [lumiTarget, setLumiTarget] = useState<LumiPoint | null>(null);
   const lastHuntKeyRef = useRef<string | null>(null);
   const completedHuntKeyRef = useRef<string | null>(null);
+
+  const handleStageTapToCallLumi = (e: MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement;
+    if (target.closest('button, a, input, select')) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setLumiTarget({ x, y, seq: Date.now() });
+  };
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -254,13 +280,7 @@ export function CaptureTab({
     let cancelled = false;
     void Promise.all(
       sceneResult.objects.map(async (obj, idx) => {
-        const fallbackBoxes: [number, number, number, number][] = [
-          [14, 8, 56, 44],
-          [48, 28, 86, 66],
-          [16, 56, 60, 90],
-          [58, 66, 90, 94],
-        ];
-        const box = obj.box ?? fallbackBoxes[idx % fallbackBoxes.length];
+        const box = obj.box ?? SCENE_FALLBACK_BOXES[idx % SCENE_FALLBACK_BOXES.length];
         const cropped = await cropDataUrlByBox(capturedImageUrl, box, 420);
         return [idx, cropped] as const;
       }),
@@ -279,8 +299,15 @@ export function CaptureTab({
   }, [sceneResult, capturedImageUrl]);
 
   const identifyImage = useCallback(
-    async (imageDataUrl: string, modeOverride?: 'scene' | 'single' | 'ocr') => {
+    async (
+      imageDataUrl: string,
+      modeOverride?: 'scene' | 'single' | 'ocr',
+      maxObjectsOverride?: number,
+    ) => {
       const effectiveMode = modeOverride ?? scanMode;
+      const effectiveMaxObjects = clampMaxSceneObjects(
+        maxObjectsOverride ?? maxSceneLabels,
+      );
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -307,7 +334,11 @@ export function CaptureTab({
         const response = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ imageDataUrl, lang: 'en' }),
+          body: JSON.stringify(
+            effectiveMode === 'scene'
+              ? { imageDataUrl, lang: 'en', maxObjects: effectiveMaxObjects }
+              : { imageDataUrl, lang: 'en' },
+          ),
           signal: controller.signal,
         });
 
@@ -362,9 +393,16 @@ export function CaptureTab({
             return;
           }
           setSceneResult({
-            objects: data.objects.slice(0, 4),
+            objects: data.objects.slice(0, effectiveMaxObjects),
             storyEn: data.storyEn || '',
             storyVi: data.storyVi || '',
+            openingQuestionEn:
+              typeof data.openingQuestionEn === 'string' ? data.openingQuestionEn : '',
+            openingQuestionVi:
+              typeof data.openingQuestionVi === 'string' ? data.openingQuestionVi : '',
+            suggestedReplies: Array.isArray(data.suggestedReplies)
+              ? data.suggestedReplies.filter((s: unknown): s is string => typeof s === 'string')
+              : [],
           });
           setSelectedSceneWordIdx(0);
           setChatOpen(false);
@@ -410,6 +448,7 @@ export function CaptureTab({
       }
     },
     [
+      maxSceneLabels,
       onUsageUpdate,
       scanMode,
       setCapturedImageUrl,
@@ -428,7 +467,7 @@ export function CaptureTab({
   }> = [
     {
       label: 'Bàn làm việc gỗ sồi',
-      subtitle: '4 đồ vật · Khoanh cảnh',
+      subtitle: `Tối đa ${maxSceneLabels} từ · Khoanh cảnh`,
       url: '/src/assets/images/dex_desk_scanner_scene_1797778666868.jpg',
       mode: 'scene',
     },
@@ -629,8 +668,8 @@ export function CaptureTab({
   return (
     <section
       aria-labelledby="capture-heading"
-      className={`min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 md:py-6 space-y-6 ${
-        phase === 'result' && chatOpen ? 'max-w-[1220px]' : 'max-w-[980px]'
+      className={`min-h-[calc(100dvh-5rem)] md:min-h-[calc(100dvh-3rem)] flex flex-col w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 md:py-5 space-y-6 ${
+        phase === 'result' && chatOpen ? 'max-w-[1260px]' : 'max-w-[1160px]'
       }`}
     >
       <input
@@ -975,22 +1014,25 @@ export function CaptureTab({
                   capturedImageUrl={capturedImageUrl}
                   croppedSceneImages={croppedSceneImages}
                   maxSceneLabels={maxSceneLabels}
-                  onChangeMaxLabels={(cap) => {
-                    setMaxSceneLabels(cap);
-                    if (selectedSceneWordIdx >= cap) {
-                      setSelectedSceneWordIdx(0);
-                    }
-                  }}
                   selectedIdx={selectedSceneWordIdx}
                   onSelectIdx={setSelectedSceneWordIdx}
                   sceneSlowSpeed={sceneSlowSpeed}
-                  onToggleSlowSpeed={() => setSceneSlowSpeed((v) => !v)}
+                  defaultSpeechSpeed={defaultSpeechSpeed}
                   cards={cards}
-                  chatOpen={chatOpen}
                   sceneWordbookId={sceneWordbookId}
+                  chatContext={
+                    activeChatContext ?? {
+                      mode: 'scene',
+                      imageUrl: capturedImageUrl,
+                      objectWord: sceneSummaryWords,
+                      meaningVi: sceneFirstMeaningVi,
+                      sceneStoryEn,
+                      sceneObjects: sceneObjectsKey.split('|').filter(Boolean),
+                      wordbookId: sceneWordbookId,
+                    }
+                  }
                   onSaveCard={onSaveCard}
                   onSaveBatchCards={onSaveBatchCards}
-                  onOpenChat={() => setChatOpen(true)}
                   onRetryCamera={handleRetryCamera}
                   onRecordSpeakingPractice={onRecordSpeakingPractice}
                   onNoVoice={onNoVoice}
@@ -1036,7 +1078,7 @@ export function CaptureTab({
             })() : null}
           </div>
 
-          {chatOpen && activeChatContext && (
+          {chatOpen && activeChatContext && !sceneResult && (
             <div className="lg:col-span-6 lg:sticky lg:top-20">
               <CaptureConversationPanel
                 embedded
@@ -1161,8 +1203,11 @@ export function CaptureTab({
         </div>
       ) : phase === 'camera-loading' || phase === 'camera-ready' ? (
         <div className="space-y-6">
-          {/* Unified Full-Width Live Camera Viewfinder with Lumi Living Inside */}
-          <div className="relative w-full min-h-[420px] sm:min-h-[500px] lg:min-h-[540px] rounded-[28px] overflow-hidden bg-[#070A12] ring-1 ring-black/10 dark:ring-white/10 shadow-[0_24px_56px_-22px_rgba(15,23,42,0.34)] flex flex-col justify-between">
+          {/* Unified Full-Frame Hero Live Camera Viewfinder with Living Roaming Lumi */}
+          <div
+            onClick={handleStageTapToCallLumi}
+            className="relative w-full min-h-[540px] sm:min-h-[620px] lg:min-h-[680px] rounded-[28px] overflow-hidden bg-[#070A12] ring-1 ring-black/10 dark:ring-white/10 shadow-[0_24px_56px_-22px_rgba(15,23,42,0.34)] flex flex-col justify-between cursor-pointer"
+          >
             <video
               ref={videoRef}
               autoPlay
@@ -1181,7 +1226,7 @@ export function CaptureTab({
             )}
 
             {/* Top Overlay: Compact 3-Mode Scanner Switcher */}
-            <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 pt-4 pb-6 bg-gradient-to-b from-black/65 via-black/25 to-transparent">
+            <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 px-7 sm:px-9 lg:px-10 pt-6 sm:pt-8 pb-6 bg-gradient-to-b from-black/65 via-black/25 to-transparent">
               <div
                 role="group"
                 aria-label="Chế độ quét ảnh"
@@ -1227,54 +1272,65 @@ export function CaptureTab({
                 </button>
               </div>
 
-              <span className="text-[12.5px] font-medium text-white/90 tabular-nums">
-                {scanMode === 'scene'
-                  ? 'Khoanh tối đa 4 vật'
-                  : scanMode === 'ocr'
-                    ? 'Đọc chữ & tra IPA'
-                    : 'Quét 1 vật thể'}
-              </span>
+              {scanMode === 'scene' ? (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  data-testid="live-max-objects-link"
+                  title="Đổi số từ tối đa mỗi lần chụp trong Cài đặt"
+                  className="min-h-[34px] px-3 rounded-2xl bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/15 text-[12.5px] font-medium text-white/95 inline-flex items-center gap-1.5 tabular-nums cursor-pointer whitespace-nowrap"
+                >
+                  <Settings className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
+                  <span>Tối đa {maxSceneLabels} từ</span>
+                </button>
+              ) : (
+                <span className="text-[12.5px] font-medium text-white/90 tabular-nums">
+                  {scanMode === 'ocr' ? 'Đọc chữ & tra IPA' : 'Quét 1 vật thể'}
+                </span>
+              )}
             </div>
 
-            {/* Center Optical Reticle */}
-            <div className="relative z-10 flex-1 flex items-center justify-center p-4">
+            {/* Enlarged Center Optical Reticle */}
+            <div className="relative z-10 flex-1 flex items-center justify-center px-4 py-3">
               {phase === 'camera-loading' && (
-                <div className="w-[210px] h-[210px] sm:w-[250px] sm:h-[250px] rounded-3xl bg-white/[0.06] backdrop-blur-md border border-white/15 flex flex-col items-center justify-center gap-3 text-white text-center">
+                <div className="w-[240px] h-[240px] sm:w-[320px] sm:h-[320px] lg:w-[370px] lg:h-[370px] rounded-3xl bg-white/[0.06] backdrop-blur-md border border-white/15 flex flex-col items-center justify-center gap-3 text-white text-center">
                   <span
                     aria-hidden="true"
-                    className="w-7 h-7 rounded-full border-2 border-white/80 border-t-transparent animate-spin"
+                    className="w-8 h-8 rounded-full border-2 border-white/80 border-t-transparent animate-spin"
                   />
-                  <span className="text-[14px] font-medium text-white/90">Đang mở ống kính...</span>
+                  <span className="text-[14.5px] font-medium text-white/90">Đang mở ống kính...</span>
                 </div>
               )}
 
               {phase === 'camera-ready' && (
                 <div
                   data-testid="viewfinder-box"
-                  aria-label="Khung ngắm nhận diện đồ vật"
-                  className="w-[210px] h-[210px] sm:w-[260px] sm:h-[260px] rounded-3xl border border-white/25 shadow-[0_0_0_9999px_rgba(4,7,13,0.38)] pointer-events-none relative"
+                  aria-label="Khung ngắm nhận diện đồ vật toàn khung"
+                  className="absolute inset-3 sm:inset-5 lg:inset-6 rounded-[28px] border border-white/25 pointer-events-none"
                 >
-                  <span className="absolute -top-px -left-px w-8 h-8 border-t-2 border-l-2 border-white rounded-tl-3xl" />
-                  <span className="absolute -top-px -right-px w-8 h-8 border-t-2 border-r-2 border-white rounded-tr-3xl" />
-                  <span className="absolute -bottom-px -left-px w-8 h-8 border-b-2 border-l-2 border-white rounded-bl-3xl" />
-                  <span className="absolute -bottom-px -right-px w-8 h-8 border-b-2 border-r-2 border-white rounded-br-3xl" />
+                  <span className="absolute -top-px -left-px w-12 h-12 sm:w-14 sm:h-14 border-t-[3.5px] border-l-[3.5px] border-white rounded-tl-[28px]" />
+                  <span className="absolute -top-px -right-px w-12 h-12 sm:w-14 sm:h-14 border-t-[3.5px] border-r-[3.5px] border-white rounded-tr-[28px]" />
+                  <span className="absolute -bottom-px -left-px w-12 h-12 sm:w-14 sm:h-14 border-b-[3.5px] border-l-[3.5px] border-white rounded-bl-[28px]" />
+                  <span className="absolute -bottom-px -right-px w-12 h-12 sm:w-14 sm:h-14 border-b-[3.5px] border-r-[3.5px] border-white rounded-br-[28px]" />
+                  <div className="animate-scan-sweep absolute inset-x-6 top-1/2 -translate-y-1/2 h-0.5 rounded-full bg-gradient-to-r from-transparent via-[#38BDF8]/75 to-transparent" />
                 </div>
               )}
             </div>
 
-            {/* Interactive Lumi Mascot + Speech Bubble directly inside the frame */}
-            <div className="relative z-20 px-4 sm:px-6 pb-2 flex justify-end pointer-events-none">
-              <LumiCameraOverlay
-                state={phase === 'camera-loading' ? 'loading' : 'ready'}
-                scanMode={scanMode}
-                huntMeaningVi={huntTarget?.meaningVi}
-                deckCount={cards.length}
-                compact
-              />
-            </div>
+            {/* Interactive Living Lumi Mascot roaming freely inside the FULL camera frame */}
+            <LumiCameraOverlay
+              state={phase === 'camera-loading' ? 'loading' : 'ready'}
+              scanMode={scanMode}
+              huntMeaningVi={huntTarget?.meaningVi}
+              deckCount={cards.length}
+              maxSceneObjects={maxSceneLabels}
+              compact
+              roam="wide"
+              moveTarget={lumiTarget}
+            />
 
             {/* Bottom Tactile Camera Controls */}
-            <div className="relative z-20 px-4 sm:px-6 pt-3 pb-5 bg-gradient-to-t from-black/82 via-black/38 to-transparent flex items-center justify-between gap-2">
+            <div className="relative z-20 px-7 sm:px-9 lg:px-10 pt-3 pb-7 sm:pb-8 bg-gradient-to-t from-black/82 via-black/38 to-transparent flex items-center justify-between gap-2">
               <div className="flex-1 flex justify-start">
                 <button
                   type="button"
@@ -1299,7 +1355,7 @@ export function CaptureTab({
 
               <div className="flex-1 flex justify-end">
                 <span className="text-[12px] font-semibold text-white/80 tabular-nums hidden sm:inline">
-                  {cards.length} mẫu trong Dex
+                  {cards.length} từ đã lưu
                 </span>
               </div>
             </div>
@@ -1307,8 +1363,11 @@ export function CaptureTab({
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Unified Full-Width Optical Photo Stage (Desktop / Camera Off) with Living Lumi Inside */}
-          <div className="relative w-full min-h-[360px] sm:min-h-[400px] lg:min-h-[430px] rounded-[24px] overflow-hidden bg-[#0B1220] shadow-[0_20px_48px_-24px_rgba(15,23,42,0.32)] flex flex-col justify-between">
+          {/* Unified Full-Frame Hero Optical Photo Stage (Desktop / Camera Off) with Living Roaming Lumi */}
+          <div
+            onClick={handleStageTapToCallLumi}
+            className="relative w-full min-h-[520px] sm:min-h-[600px] lg:min-h-[650px] rounded-[28px] overflow-hidden bg-[#0B1220] shadow-[0_24px_56px_-22px_rgba(15,23,42,0.34)] flex flex-col justify-between cursor-pointer"
+          >
             <img
               src="/src/assets/images/dex_desk_scanner_scene_1797778666868.jpg"
               alt="Khung ngắm bàn học với sổ tay, cốc cà phê và bút máy"
@@ -1325,7 +1384,7 @@ export function CaptureTab({
             />
 
             {/* Top Overlay: Clean 3-Mode Scanner Switcher */}
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 pt-4 sm:pt-5">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 px-7 sm:px-9 lg:px-10 pt-6 sm:pt-8">
               <div
                 role="group"
                 aria-label="Chế độ quét ảnh"
@@ -1371,84 +1430,92 @@ export function CaptureTab({
                 </button>
               </div>
 
-              <span className="text-[12.5px] font-medium text-white/90">
-                {scanMode === 'scene'
-                  ? 'Khoanh tối đa 4 vật'
-                  : scanMode === 'ocr'
-                    ? 'Quét chữ & tra IPA'
-                    : 'Nhận diện 1 vật'}
-              </span>
+              {scanMode === 'scene' ? (
+                <button
+                  type="button"
+                  onClick={onOpenSettings}
+                  data-testid="offline-max-objects-link"
+                  title="Đổi số từ tối đa mỗi lần chụp trong Cài đặt"
+                  className="min-h-[34px] px-3 rounded-2xl bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/15 text-[12.5px] font-medium text-white/95 inline-flex items-center gap-1.5 tabular-nums cursor-pointer whitespace-nowrap"
+                >
+                  <Settings className="w-3.5 h-3.5 opacity-80" aria-hidden="true" />
+                  <span>Tối đa {maxSceneLabels} từ</span>
+                </button>
+              ) : (
+                <span className="text-[12.5px] font-medium text-white/90">
+                  {scanMode === 'ocr' ? 'Quét chữ & tra IPA' : 'Nhận diện 1 vật'}
+                </span>
+              )}
             </div>
 
-            {/* Clean Optical Corner Reticle (frames subject without crossing headline text) */}
+            {/* Full-Bleed Optical Capture Frame filling the entire camera screen */}
             <div
               aria-hidden="true"
-              className="hidden lg:block pointer-events-none absolute inset-x-[32%] top-[14%] bottom-[42%] rounded-3xl border border-white/22"
+              className="absolute inset-3 sm:inset-5 lg:inset-6 rounded-[26px] border border-white/25 pointer-events-none z-10"
             >
-              <span className="absolute -top-px -left-px w-6 h-6 border-t-2 border-l-2 border-white/90 rounded-tl-3xl" />
-              <span className="absolute -top-px -right-px w-6 h-6 border-t-2 border-r-2 border-white/90 rounded-tr-3xl" />
-              <span className="absolute -bottom-px -left-px w-6 h-6 border-b-2 border-l-2 border-white/90 rounded-bl-3xl" />
-              <span className="absolute -bottom-px -right-px w-6 h-6 border-b-2 border-r-2 border-white/90 rounded-br-3xl" />
+              <span className="absolute -top-px -left-px w-11 h-11 sm:w-14 sm:h-14 border-t-[3.5px] border-l-[3.5px] border-white/95 rounded-tl-[26px]" />
+              <span className="absolute -top-px -right-px w-11 h-11 sm:w-14 sm:h-14 border-t-[3.5px] border-r-[3.5px] border-white/95 rounded-tr-[26px]" />
+              <span className="absolute -bottom-px -left-px w-11 h-11 sm:w-14 sm:h-14 border-b-[3.5px] border-l-[3.5px] border-white/95 rounded-bl-[26px]" />
+              <span className="absolute -bottom-px -right-px w-11 h-11 sm:w-14 sm:h-14 border-b-[3.5px] border-r-[3.5px] border-white/95 rounded-br-[26px]" />
+              <div className="animate-scan-sweep absolute inset-x-8 top-1/2 -translate-y-1/2 h-0.5 rounded-full bg-gradient-to-r from-transparent via-[#38BDF8]/80 to-transparent" />
             </div>
 
-            {/* Bottom Controls + Interactive Lumi Companion Inside the Frame */}
-            <div className="relative z-10 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-              <div className="space-y-3 max-w-lg">
-                <div className="space-y-1">
-                  <h2 className="font-[family-name:var(--font-display)] text-[24px] sm:text-[31px] font-bold leading-[1.12] tracking-[-0.03em] text-white [text-wrap:balance]">
-                    Quét mọi đồ vật thành từ vựng.
-                  </h2>
-                  <p className="text-[14px] sm:text-[15px] text-white/82">
-                    Chụp trực tiếp hoặc chọn một bức ảnh để lưu vào Dex và nghe phát âm IPA.
-                  </p>
-                </div>
+            {/* Living Articulated Lumi wandering freely across the whole frame — tap anywhere to call! */}
+            <LumiCameraOverlay
+              state="offline"
+              scanMode={scanMode}
+              huntMeaningVi={huntTarget?.meaningVi}
+              deckCount={cards.length}
+              maxSceneObjects={maxSceneLabels}
+              roam="wide"
+              moveTarget={lumiTarget}
+            />
 
+            {/* Bottom Controls Seated Cleanly Inside the Frame */}
+            <div className="relative z-10 px-7 sm:px-9 lg:px-10 pb-7 sm:pb-8 pt-2 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div className="space-y-1 max-w-lg">
+                <h2 className="font-[family-name:var(--font-display)] text-[22px] sm:text-[28px] font-bold leading-[1.12] tracking-[-0.03em] text-white [text-wrap:balance]">
+                  Chụp đồ vật, tương tác ngay cùng Lumi.
+                </h2>
+                <p className="text-[13.5px] sm:text-[14.5px] text-white/85">
+                  Chụp xong giữ nguyên ảnh gốc để kiểm tra — vào Bộ sưu tập &amp; Ôn lại sẽ hiện hình hoạt họa cực vui giúp nhớ lâu.
+                </p>
                 {showPermissionHelp && (
-                  <p className="text-[13px] text-white/92 bg-black/55 backdrop-blur-md border border-white/15 p-3.5 rounded-2xl max-w-md">
+                  <p className="text-[13px] text-white/92 bg-black/60 backdrop-blur-md border border-white/15 p-3 rounded-2xl max-w-md mt-2">
                     Vào Cài đặt trình duyệt → Quyền riêng tư → Camera để cấp quyền, sau đó bấm Mở camera.
                   </p>
                 )}
-
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={handleOpenGallery}
-                    className="min-h-[44px] px-5 sm:px-6 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold inline-flex items-center gap-2 shadow-lg shadow-[#2563EB]/25 cursor-pointer transition-all active:scale-[0.98] whitespace-nowrap"
-                  >
-                    <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Chọn ảnh quét Dex</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleRetryCamera}
-                    className="min-h-[46px] px-4 sm:px-5 rounded-full bg-white/16 hover:bg-white/25 backdrop-blur-md border border-white/25 text-white text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
-                  >
-                    <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Mở camera</span>
-                  </button>
-
-                  {phase === 'camera-denied' && (
-                    <button
-                      type="button"
-                      onClick={() => setShowPermissionHelp((prev) => !prev)}
-                      className="min-h-[46px] px-3.5 rounded-full bg-black/35 hover:bg-black/50 backdrop-blur-md border border-white/15 text-white/90 text-[13.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
-                    >
-                      <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Hướng dẫn</span>
-                    </button>
-                  )}
-                </div>
               </div>
 
-              {/* Living Lumi + Speech Bubble seated neatly in bottom-right of the camera frame */}
-              <div className="flex justify-end shrink-0">
-                <LumiCameraOverlay
-                  state="offline"
-                  scanMode={scanMode}
-                  huntMeaningVi={huntTarget?.meaningVi}
-                  deckCount={cards.length}
-                />
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleOpenGallery}
+                  className="min-h-[46px] px-5 sm:px-6 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold inline-flex items-center gap-2 shadow-lg shadow-[#2563EB]/30 cursor-pointer transition-all active:scale-[0.98] whitespace-nowrap"
+                >
+                  <ImagePlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Chọn ảnh để quét</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRetryCamera}
+                  className="min-h-[46px] px-4 sm:px-5 rounded-full bg-white/18 hover:bg-white/28 backdrop-blur-md border border-white/25 text-white text-[14px] font-semibold inline-flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Mở camera</span>
+                </button>
+
+                {phase === 'camera-denied' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPermissionHelp((prev) => !prev)}
+                    className="min-h-[46px] px-3.5 rounded-full bg-black/40 hover:bg-black/55 backdrop-blur-md border border-white/15 text-white/90 text-[13.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <Settings className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Hướng dẫn</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1468,7 +1535,7 @@ export function CaptureTab({
                 Quét thử nhanh
               </span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline truncate">{cards.length} mẫu đã lưu trong Dex</span>
+              <span className="hidden sm:inline truncate">{cards.length} từ đã lưu</span>
             </div>
 
             {onOpenVideoEjoy && (

@@ -42,6 +42,7 @@ import { playCelebrateSfx, playCorrectSfx, playFlipSfx, playTapSfx, playWrongSfx
 import { speakEnglishWord } from '../utils/speech';
 import { resolveCardWordbookId } from '../utils/wordbookLogic';
 import { AiRoleplayChat } from './AiRoleplayChat';
+import { CartoonStickerStage } from './CartoonStickerStage';
 import { GamesPanel } from './GamesPanel';
 import { MockExamArenaPanel } from './MockExamArenaPanel';
 import { PronunciationControls } from './PronunciationControls';
@@ -160,6 +161,7 @@ export function ReviewTab({
   const [recallInput, setRecallInput] = useState('');
   const [recallEval, setRecallEval] = useState<RecallTypingEvaluation | null>(null);
   const [brokenImgIds, setBrokenImgIds] = useState<Record<string, boolean>>({});
+  const [cardViewMode, setCardViewMode] = useState<'cartoon' | 'original'>('cartoon');
 
   useEffect(() => {
     if (initialMode) {
@@ -202,6 +204,7 @@ export function ReviewTab({
     setAgainCounts({});
     setCompletedCount(0);
     setIsFlipped(false);
+    setCardViewMode('cartoon');
     setSessionFinished(false);
     setRecallInput('');
     setRecallEval(null);
@@ -241,6 +244,7 @@ export function ReviewTab({
         }
       }
       setIsFlipped(false);
+      setCardViewMode('cartoon');
       setRecallInput('');
       setRecallEval(null);
     },
@@ -569,20 +573,26 @@ export function ReviewTab({
                   </div>
                 </div>
 
-                {activeCard.imageUrl &&
-                !brokenImgIds[activeCard.id] &&
+                {activeCard &&
                 ((!audioFirstMode && !typingRecallMode) || isFlipped) ? (
-                  <div className="w-full aspect-square rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#1E293B] border border-[var(--border-hairline)]">
-                    <img
-                      src={activeCard.imageUrl}
-                      alt={`Hình minh họa từ ${activeCard.word}`}
-                      referrerPolicy="no-referrer"
-                      onError={() =>
-                        setBrokenImgIds((prev) => ({ ...prev, [activeCard.id]: true }))
-                      }
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <CartoonStickerStage
+                    word={activeCard.word}
+                    meaningVi={activeCard.meaningVi}
+                    objectPhotoUrl={
+                      activeCard.imageUrl && !brokenImgIds[activeCard.id]
+                        ? activeCard.imageUrl
+                        : null
+                    }
+                    originalPhotoUrl={
+                      activeCard.imageUrl && !brokenImgIds[activeCard.id]
+                        ? activeCard.imageUrl
+                        : null
+                    }
+                    viewMode={cardViewMode}
+                    onChangeViewMode={setCardViewMode}
+                    aspectClass="aspect-[4/3] sm:aspect-square max-h-[360px]"
+                    originalPipLabel="Ảnh gốc"
+                  />
                 ) : null}
 
                 <div className="space-y-4">

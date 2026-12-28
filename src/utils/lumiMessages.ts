@@ -15,6 +15,7 @@ export interface LumiMessageContext {
   foundWord?: string;
   foundMeaningVi?: string;
   deckCount?: number;
+  maxSceneObjects?: number;
 }
 
 const READY_LINES: Record<CameraScanMode, string[]> = {
@@ -26,7 +27,7 @@ const READY_LINES: Record<CameraScanMode, string[]> = {
   single: [
     'Đặt 1 món đồ ngay giữa khung cho thật nét nha!',
     'Chụp gần thêm chút để mình nhìn rõ từng chi tiết.',
-    'Sẵn sàng rồi! Chạm nút chụp để thêm thẻ mới vào Dex.',
+    'Sẵn sàng rồi! Chạm nút chụp để lưu thẻ từ mới nhé.',
   ],
   ocr: [
     'Chĩa vào trang sách, biển hiệu hoặc nhãn hộp để mình đọc chữ!',
@@ -78,7 +79,7 @@ export function getLumiCameraMessages(ctx: LumiMessageContext): string[] {
       return [`A! Mình thấy "${ctx.foundWord}" (${ctx.foundMeaningVi}) rồi!`];
     }
     if (ctx.foundWord) {
-      return [`A! Mình nhận ra "${ctx.foundWord}" rồi — bấm Lưu vào Dex nhé!`];
+      return [`A! Mình nhận ra "${ctx.foundWord}" rồi — bấm Lưu vào bộ sưu tập nhé!`];
     }
     return ['Bắt được rồi! Chạm từng vật trên ảnh để nghe phát âm nha.'];
   }
@@ -90,9 +91,16 @@ export function getLumiCameraMessages(ctx: LumiMessageContext): string[] {
     ];
   }
 
-  const base = ctx.state === 'offline' ? OFFLINE_LINES[ctx.scanMode] : READY_LINES[ctx.scanMode];
+  const maxCount = ctx.maxSceneObjects && ctx.maxSceneObjects > 0 ? ctx.maxSceneObjects : 4;
+  const rawBase = ctx.state === 'offline' ? OFFLINE_LINES[ctx.scanMode] : READY_LINES[ctx.scanMode];
+  const base =
+    ctx.scanMode === 'scene'
+      ? rawBase.map((line, i) =>
+          i === 0 ? line.replace('4 vật', `${maxCount} vật`) : line,
+        )
+      : rawBase;
   if (ctx.deckCount && ctx.deckCount > 0 && ctx.state === 'offline') {
-    return [base[0], `Bạn đã bắt được ${ctx.deckCount} mẫu trong Dex rồi đấy!`, ...base.slice(1)];
+    return [base[0], `Bạn đã lưu ${ctx.deckCount} từ rồi đấy! Quét thêm nhé!`, ...base.slice(1)];
   }
   return base;
 }

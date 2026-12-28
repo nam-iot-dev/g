@@ -40,6 +40,10 @@ import {
   type RawYouTubeEventCue,
   shiftVideoCuesOffset,
 } from './src/utils/videoLogic.ts';
+import {
+  normalizeCartoonCacheKey,
+  sanitizeCartoonSvg,
+} from './src/utils/cartoonSvg.ts';
 
 function parseJsonClean<T>(rawText: string | undefined): T {
   const cleaned = (rawText || '{}')
@@ -1618,6 +1622,11 @@ async function startServer() {
       return;
     }
 
+    const rawMax = Number(req.body?.maxObjects);
+    const maxObjects = Number.isFinite(rawMax)
+      ? Math.max(1, Math.min(8, Math.round(rawMax)))
+      : 4;
+
     try {
       const response = await generateWithResilience(
         ai,
@@ -1634,11 +1643,12 @@ async function startServer() {
               },
               {
                 text:
-                  'Identify up to 4 distinct, non-overlapping everyday physical objects clearly visible in this scene for a Vietnamese learner of English (order from most prominent to secondary; strictly max 4 so screen labels stay uncluttered). ' +
+                  `Identify up to ${maxObjects} distinct everyday physical objects clearly visible in this scene for a Vietnamese learner of English (order from most prominent to secondary; strictly max ${maxObjects}). ` +
                   'For each object provide: singular English noun (lowercase), standard IPA in slashes, Vietnamese part of speech ("danh từ"), ' +
                   'concise Vietnamese meaning, 2 useful English collocations, 1 natural bilingual example sentence (exampleEn, exampleVi) describing that specific object inside this exact scene, ' +
                   'and a tight bounding box box: [ymin, xmin, ymax, xmax] in integer percentages from 0 to 100 that tightly encloses the object without overlapping other labels where possible. ' +
-                  'Then write a cohesive 2-sentence everyday English mini-story (storyEn) naturally describing the scene with those objects and its natural Vietnamese translation (storyVi).',
+                  'Then write a cohesive 2-sentence everyday English mini-story (storyEn) naturally describing the scene with those objects and its natural Vietnamese translation (storyVi). ' +
+                  'Also include 1 friendly, natural English opening question about this exact photo (openingQuestionEn) for a speaking practice conversation with a cute owl tutor, its Vietnamese translation (openingQuestionVi), and 3 short natural English suggested replies (suggestedReplies) referencing the objects seen.',
               },
             ],
           },
@@ -1647,7 +1657,7 @@ async function startServer() {
               ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
               : {}),
             systemInstruction:
-              'You are LinguaDex scene vocabulary tutor. Respond strictly in JSON matching the schema.',
+              'You are Hualolend scene vocabulary tutor. Respond strictly in JSON matching the schema.',
             responseMimeType: 'application/json',
             responseSchema: {
               type: Type.OBJECT,
@@ -1680,8 +1690,11 @@ async function startServer() {
                 },
                 storyEn: { type: Type.STRING },
                 storyVi: { type: Type.STRING },
+                openingQuestionEn: { type: Type.STRING },
+                openingQuestionVi: { type: Type.STRING },
+                suggestedReplies: { type: Type.ARRAY, items: { type: Type.STRING } },
               },
-              required: ['objects', 'storyEn', 'storyVi'],
+              required: ['objects', 'storyEn', 'storyVi', 'openingQuestionEn', 'openingQuestionVi', 'suggestedReplies'],
             },
           },
         }),
@@ -1700,19 +1713,26 @@ async function startServer() {
         }>;
         storyEn?: string;
         storyVi?: string;
+        openingQuestionEn?: string;
+        openingQuestionVi?: string;
+        suggestedReplies?: string[];
       }>(response.text);
 
       usage.count += 1;
       const defaultBoxes: [number, number, number, number][] = [
-        [14, 10, 56, 44],
-        [44, 30, 82, 68],
-        [20, 56, 62, 90],
-        [58, 66, 90, 92],
+        [12, 8, 48, 38],
+        [12, 54, 48, 86],
+        [52, 8, 88, 38],
+        [52, 54, 88, 86],
+        [14, 34, 46, 66],
+        [54, 34, 86, 66],
+        [32, 6, 68, 34],
+        [32, 64, 68, 94],
       ];
       const objects = Array.isArray(parsed.objects)
         ? parsed.objects
             .filter((o) => typeof o.word === 'string' && o.word.trim())
-            .slice(0, 4)
+            .slice(0, maxObjects)
             .map((o, idx) => {
               const rawBox = Array.isArray(o.box) && o.box.length === 4 ? o.box : defaultBoxes[idx % defaultBoxes.length];
               const scaleFactor = rawBox.some((v) => Number(v) > 100) ? 0.1 : 1;
@@ -1755,11 +1775,21 @@ async function startServer() {
         return;
       }
 
+      const suggestedReplies = Array.isArray(parsed.suggestedReplies)
+        ? parsed.suggestedReplies
+            .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+            .map((s) => s.trim())
+            .slice(0, 3)
+        : [];
+
       res.json({
         recognized: true,
         objects,
         storyEn: String(parsed.storyEn || '').trim(),
         storyVi: String(parsed.storyVi || '').trim(),
+        openingQuestionEn: String(parsed.openingQuestionEn || '').trim(),
+        openingQuestionVi: String(parsed.openingQuestionVi || '').trim(),
+        suggestedReplies,
         usageToday: usage.count,
         dailyLimit: DAILY_IDENTIFY_LIMIT,
       });
@@ -5341,6 +5371,130 @@ Return strict JSON:
       const classified = classifyGeminiError(
         error,
         'Chưa phân tích được hồ sơ Dex lúc này. Thử lại sau ít giây nhé.',
+      );
+      res.status(classified.status).json({
+        code: classified.code,
+        message: classified.message,
+      });
+    }
+  });
+
+  const cartoonSvgCache = new Map<string, string>();
+  const cartoonRateMap = new Map<string, { count: number; resetAt: number }>();
+
+  app.post('/api/cartoon-svg', async (req, res) => {
+    const rawWord = typeof req.body?.word === 'string' ? req.body.word.trim().slice(0, 64) : '';
+    const rawMeaning =
+      typeof req.body?.meaningVi === 'string' ? req.body.meaningVi.trim().slice(0, 120) : '';
+    const force = req.body?.force === true;
+
+    if (!rawWord || !/[a-zA-Z0-9\p{L}]/u.test(rawWord)) {
+      res.status(400).json({ code: 'BAD_WORD', message: 'Thiếu từ vựng để vẽ tranh hoạt hình.' });
+      return;
+    }
+
+    const cacheKey = normalizeCartoonCacheKey(rawWord);
+    if (!force && cartoonSvgCache.has(cacheKey)) {
+      res.json({ svg: cartoonSvgCache.get(cacheKey), cached: true });
+      return;
+    }
+
+    const clientKey = getClientKey(req);
+    const now = Date.now();
+    const rate = cartoonRateMap.get(clientKey);
+    if (!rate || now >= rate.resetAt) {
+      if (cartoonRateMap.size >= 2000) {
+        const firstKey = cartoonRateMap.keys().next().value;
+        if (firstKey !== undefined) cartoonRateMap.delete(firstKey);
+      }
+      cartoonRateMap.set(clientKey, { count: 1, resetAt: now + 60_000 });
+    } else if (rate.count >= 30) {
+      res.status(429).json({
+        code: 'RATE_LIMITED',
+        message: 'Bạn đang tạo tranh hơi nhanh, thử lại sau ít giây nhé.',
+      });
+      return;
+    } else {
+      rate.count += 1;
+    }
+
+    const ai = getGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        code: 'AI_KEY_MISSING',
+        message: 'Chưa cấu hình khóa Gemini API trong Settings > Secrets.',
+      });
+      return;
+    }
+
+    try {
+      const prompt = [
+        `Draw a cute, vibrant, sticker-style cartoon vector illustration of the everyday object "${rawWord}"${rawMeaning ? ` (Vietnamese meaning: "${rawMeaning}")` : ''}.`,
+        'Output ONLY a single valid SVG element with viewBox="0 0 240 240" and NO markdown fences, NO explanation.',
+        'Style rules:',
+        '- Thick dark ink outlines (stroke="#0F172A", stroke-width="6" to "7", stroke-linejoin="round", stroke-linecap="round").',
+        '- Bright playful flat colors, glossy white highlight shapes, rosy cheeks, and two big expressive kawaii eyes + cute smile on the main body of the object.',
+        '- Centered prominently, filling roughly 70% of the 240x240 canvas (no background rectangle — transparent outer canvas).',
+        '- Rich silhouette with 8 to 22 clean geometric primitives (<path>, <rect>, <circle>, <ellipse>, <polygon>, <line>).',
+        '- STRICTLY NO <text>, <image>, <script>, <style>, <foreignObject>, <use>, event handlers, or external URLs.',
+      ].join('\n');
+
+      const models = ['gemini-helium', 'gemini-3.5-flash-lite'];
+      let sanitized: string | null = null;
+      let lastError: unknown;
+
+      for (const model of models) {
+        try {
+          const interaction = await ai.interactions.create({
+            model,
+            input: prompt,
+            system_instruction:
+              'You are a talented children-book and Duolingo-style vector illustrator. Return only a clean, expressive SVG illustration with viewBox="0 0 240 240". Never return text or markdown.',
+            store: false,
+            ...(model === 'gemini-helium'
+              ? { generation_config: { thinking_level: 'low' as const } }
+              : {}),
+          });
+          const candidate = sanitizeCartoonSvg(interaction.output_text ?? '');
+          if (candidate) {
+            sanitized = candidate;
+            break;
+          }
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      if (!sanitized) {
+        if (lastError) {
+          const classified = classifyGeminiError(
+            lastError,
+            'Chưa vẽ được tranh hoạt hình lúc này.',
+          );
+          res.status(classified.status).json({
+            code: classified.code,
+            message: classified.message,
+          });
+          return;
+        }
+        res.status(502).json({
+          code: 'INVALID_SVG',
+          message: 'Không tạo được tranh hoạt hình hợp lệ cho từ này.',
+        });
+        return;
+      }
+
+      if (cartoonSvgCache.size >= 300) {
+        const oldestKey = cartoonSvgCache.keys().next().value;
+        if (oldestKey !== undefined) cartoonSvgCache.delete(oldestKey);
+      }
+      cartoonSvgCache.set(cacheKey, sanitized);
+      res.json({ svg: sanitized, cached: false });
+    } catch (error) {
+      console.error('/api/cartoon-svg error:', error instanceof Error ? error.message : error);
+      const classified = classifyGeminiError(
+        error,
+        'Chưa vẽ được tranh hoạt hình lúc này.',
       );
       res.status(classified.status).json({
         code: classified.code,

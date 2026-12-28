@@ -41,6 +41,149 @@
   --canvas-glow-2: rgba(99, 102, 241, 0.09);
 }
 
+/* Warm Editorial Cinema Palette — scoped to Hualo Video */
+.video-studio-theme {
+  --bg-canvas: #faf5ee;
+  --bg-surface: #fffdf9;
+  --bg-subtle: #f1e9dd;
+  --ink-primary: #1e1713;
+  --ink-muted: #68594d;
+  --border-hairline: rgba(46, 31, 21, 0.1);
+  --accent: #c2410c;
+  --accent-hover: #9a3412;
+  --accent-soft: rgba(194, 65, 12, 0.09);
+  --jade: #0f766e;
+  --amber: #b45309;
+  --crimson: #be123c;
+  --canvas-glow-1: rgba(217, 102, 54, 0.09);
+  --canvas-glow-2: rgba(15, 118, 110, 0.075);
+  --video-cue-active: #fdf2e6;
+  --video-vi-active: #9a3412;
+  --video-ipa: #0f766e;
+  font-family: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+  color: var(--ink-primary);
+}
+
+.dark .video-studio-theme {
+  --bg-canvas: #090b10;
+  --bg-surface: #111520;
+  --bg-subtle: #181f2e;
+  --ink-primary: #f5f2ed;
+  --ink-muted: #9da6b5;
+  --border-hairline: rgba(255, 255, 255, 0.085);
+  --accent: #60a5fa;
+  --accent-hover: #3b82f6;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --jade: #34d399;
+  --amber: #fbbf24;
+  --crimson: #fb7185;
+  --canvas-glow-1: rgba(59, 130, 246, 0.13);
+  --canvas-glow-2: rgba(99, 102, 241, 0.09);
+  --video-cue-active: rgba(96, 165, 250, 0.12);
+  --video-vi-active: #93c5fd;
+  --video-ipa: #5eead4;
+}
+
+.video-studio-theme .font-video-display {
+  font-family: "Fraunces", "Be Vietnam Pro", Georgia, serif;
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 45, "WONK" 0;
+  letter-spacing: -0.02em;
+}
+
+.video-studio-theme .font-video-sans {
+  font-family: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.video-studio-theme .video-ipa-token {
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.video-studio-theme .studio-card {
+  background-color: var(--bg-surface);
+  border-color: var(--border-hairline);
+  box-shadow:
+    0 1px 2px rgba(46, 31, 21, 0.03),
+    0 12px 30px -20px rgba(46, 31, 21, 0.16);
+}
+
+.dark .video-studio-theme .studio-card {
+  background-color: rgba(17, 21, 32, 0.9);
+  border-color: var(--border-hairline);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    0 14px 34px -20px rgba(0, 0, 0, 0.65);
+}
+
+.video-studio-theme .font-display-serif {
+  font-family: "Fraunces", "Be Vietnam Pro", Georgia, serif;
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 45, "WONK" 0;
+  letter-spacing: -0.02em;
+}
+
+.video-studio-theme .duo-btn-surface {
+  background-color: var(--bg-surface);
+  color: var(--ink-primary);
+  border-color: var(--border-hairline);
+}
+.video-studio-theme .duo-btn-surface:hover:not(:disabled) {
+  border-color: rgba(194, 65, 12, 0.36);
+  background-color: #fff8f1;
+}
+.dark .video-studio-theme .duo-btn-surface:hover:not(:disabled) {
+  background-color: #161f33;
+  border-color: rgba(96, 165, 250, 0.4);
+}
+
+.video-studio-theme > header {
+  background-color: rgba(250, 245, 238, 0.88);
+  border-color: rgba(46, 31, 21, 0.09);
+}
+.dark .video-studio-theme > header {
+  background-color: rgba(9, 11, 16, 0.88);
+  border-color: rgba(255, 255, 255, 0.085);
+}
+
+.video-studio-theme > header nav button[aria-current="page"] {
+  border-bottom-color: #c2410c;
+  color: #1e1713;
+}
+.video-studio-theme > header nav button[aria-current="page"] svg {
+  color: #c2410c;
+}
+.dark .video-studio-theme > header nav button[aria-current="page"] {
+  border-bottom-color: #60a5fa;
+  color: #f5f2ed;
+}
+.dark .video-studio-theme > header nav button[aria-current="page"] svg {
+  color: #60a5fa;
+}
+
+.video-studio-theme .video-range {
+  accent-color: #c2410c;
+}
+
+.dark .video-studio-theme .video-range {
+  accent-color: #60a5fa;
+}
+
+.video-studio-theme .video-transcript-scroll::-webkit-scrollbar {
+  width: 7px;
+}
+.video-studio-theme .video-transcript-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.video-studio-theme .video-transcript-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(46, 31, 21, 0.16);
+  border-radius: 9999px;
+}
+.dark .video-studio-theme .video-transcript-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
 @layer base {
   html,
   body {
@@ -87,6 +230,72 @@
   }
 }
 
+@keyframes lumiPatrol {
+  0% {
+    transform: translateX(-18px) translateY(0px) rotate(-1.5deg);
+  }
+  25% {
+    transform: translateX(0px) translateY(-6px) rotate(1deg);
+  }
+  50% {
+    transform: translateX(18px) translateY(0px) rotate(2deg);
+  }
+  75% {
+    transform: translateX(0px) translateY(-5px) rotate(-1deg);
+  }
+  100% {
+    transform: translateX(-18px) translateY(0px) rotate(-1.5deg);
+  }
+}
+
+@keyframes lumiPatrolWide {
+  0% {
+    transform: translateX(-44%) translateY(0px) rotate(-2deg);
+  }
+  20% {
+    transform: translateX(-20%) translateY(-7px) rotate(1.5deg);
+  }
+  45% {
+    transform: translateX(16%) translateY(-2px) rotate(2deg);
+  }
+  55% {
+    transform: translateX(26%) translateY(-8px) rotate(-1deg);
+  }
+  80% {
+    transform: translateX(-12%) translateY(-4px) rotate(1deg);
+  }
+  100% {
+    transform: translateX(-44%) translateY(0px) rotate(-2deg);
+  }
+}
+
+@keyframes stickerPop {
+  0% {
+    transform: scale(0.84) rotate(-3deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.05) rotate(1.5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes sparkleTwinkle {
+  0%,
+  100% {
+    transform: scale(0.82) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.16) rotate(14deg);
+    opacity: 1;
+  }
+}
+
 .animate-soft-float {
   animation: softFloat 3.8s ease-in-out infinite;
 }
@@ -98,6 +307,204 @@
 .animate-eq-bar {
   animation: eqBar 0.9s ease-in-out infinite;
   transform-origin: bottom;
+}
+
+.animate-lumi-patrol {
+  animation: lumiPatrol 6.8s ease-in-out infinite;
+}
+
+.animate-lumi-patrol-wide {
+  animation: lumiPatrolWide 10.5s ease-in-out infinite;
+}
+
+.animate-lumi-patrol:hover,
+.animate-lumi-patrol-wide:hover,
+.animate-lumi-patrol:focus-within,
+.animate-lumi-patrol-wide:focus-within {
+  animation-play-state: paused;
+}
+
+.animate-sticker-pop {
+  animation: stickerPop 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.animate-sparkle-twinkle {
+  animation: sparkleTwinkle 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-lumi-patrol,
+  .animate-lumi-patrol-wide,
+  .animate-soft-float,
+  .animate-sparkle-twinkle,
+  .lumi-wing-wave,
+  .lumi-wing-flap,
+  .lumi-eye-blink,
+  .lumi-foot-a,
+  .lumi-foot-b,
+  .lumi-walk-bob,
+  .lumi-idle-breathe {
+    animation: none;
+  }
+}
+
+@keyframes lumiWingWave {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+  75% {
+    transform: rotate(-14deg);
+  }
+}
+
+@keyframes lumiWingFlap {
+  0%,
+  100% {
+    transform: rotate(-10deg) scaleY(1);
+  }
+  50% {
+    transform: rotate(28deg) scaleY(0.9);
+  }
+}
+
+@keyframes lumiEyeBlink {
+  0%,
+  44%,
+  48%,
+  92%,
+  96%,
+  100% {
+    transform: scaleY(1);
+  }
+  46%,
+  94% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes lumiFootStepA {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(-14deg);
+  }
+}
+
+@keyframes lumiFootStepB {
+  0%,
+  100% {
+    transform: translateY(-5px) rotate(14deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes lumiWalkBob {
+  0%,
+  100% {
+    transform: translateY(0px) scaleY(0.96) scaleX(1.03);
+  }
+  50% {
+    transform: translateY(-10px) scaleY(1.04) scaleX(0.97);
+  }
+}
+
+@keyframes lumiIdleBreathe {
+  0%,
+  100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  50% {
+    transform: translateY(-3px) scaleY(1.025);
+  }
+}
+
+@keyframes lumiFlashPop {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes lumiSparklePop {
+  0% {
+    transform: scale(0.3) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.35) rotate(35deg);
+    opacity: 0;
+  }
+}
+
+.lumi-wing-wave {
+  animation: lumiWingWave 2.1s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 18% 82%;
+}
+
+.lumi-wing-flap {
+  animation: lumiWingFlap 0.24s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 18% 82%;
+}
+
+.lumi-wing-cam-flap {
+  animation: lumiWingFlap 0.24s ease-in-out infinite reverse;
+  transform-box: fill-box;
+  transform-origin: 85% 40%;
+}
+
+.lumi-eye-blink {
+  animation: lumiEyeBlink 4.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.lumi-foot-a {
+  animation: lumiFootStepA 0.28s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center top;
+}
+
+.lumi-foot-b {
+  animation: lumiFootStepB 0.28s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center top;
+}
+
+.lumi-walk-bob {
+  animation: lumiWalkBob 0.28s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.lumi-idle-breathe {
+  animation: lumiIdleBreathe 2.8s ease-in-out infinite;
+  transform-origin: center bottom;
+}
+
+.lumi-flash-pop {
+  animation: lumiFlashPop 0.42s ease-out forwards;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.lumi-sparkle-pop {
+  animation: lumiSparklePop 0.55s ease-out forwards;
 }
 
 /* Luminous studio canvas with whisper-soft ambient lighting */

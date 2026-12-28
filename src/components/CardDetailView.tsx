@@ -41,6 +41,7 @@ import { getWordIpa } from '../utils/ipaLookup';
 import { playCorrectSfx, playTapSfx } from '../utils/sfx';
 import { evaluateSpeakingAccuracy } from '../utils/speakingDiff';
 import { speakEnglishWord, stopSpeaking } from '../utils/speech';
+import { CartoonStickerStage } from './CartoonStickerStage';
 import {
   getCardMasteryTier,
   getMasteryLabelVi,
@@ -87,6 +88,7 @@ export function CardDetailView({
   const [activeTab, setActiveTab] = useState<DexDetailTab>(initialDetailTab);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [imgError, setImgError] = useState(false);
+  const [imageViewMode, setImageViewMode] = useState<'cartoon' | 'original'>('cartoon');
   const [isEditing, setIsEditing] = useState(false);
   const [draftWord, setDraftWord] = useState(card.word);
   const [draftMeaning, setDraftMeaning] = useState(card.meaningVi);
@@ -120,6 +122,7 @@ export function CardDetailView({
   // Reset per-card state smoothly when navigating Prev / Next across Dex entries
   useEffect(() => {
     setImgError(false);
+    setImageViewMode('cartoon');
     setIsEditing(false);
     setDraftWord(card.word);
     setDraftMeaning(card.meaningVi);
@@ -487,21 +490,27 @@ export function CardDetailView({
           <div className={card.imageUrl ? 'grid grid-cols-1 md:grid-cols-12 gap-5 items-start' : ''}>
             {card.imageUrl ? (
               <div className="md:col-span-5">
-                <div className="w-full aspect-square rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)] shadow-xs">
-                  {!imgError ? (
-                    <img
-                      src={card.imageUrl}
-                      alt={`Ảnh mẫu Dex của từ ${card.word}`}
-                      referrerPolicy="no-referrer"
-                      onError={() => setImgError(true)}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center font-display-serif text-[26px] font-bold text-[#2563EB] dark:text-[#60A5FA]">
-                      {card.word}
-                    </div>
-                  )}
-                </div>
+                {!imgError ? (
+                  <CartoonStickerStage
+                    word={card.word}
+                    meaningVi={card.meaningVi}
+                    objectPhotoUrl={card.imageUrl}
+                    originalPhotoUrl={card.imageUrl}
+                    viewMode={imageViewMode}
+                    onChangeViewMode={setImageViewMode}
+                    aspectClass="aspect-square"
+                    originalPipLabel="Ảnh gốc"
+                  />
+                ) : (
+                  <CartoonStickerStage
+                    word={card.word}
+                    meaningVi={card.meaningVi}
+                    viewMode="cartoon"
+                    onChangeViewMode={setImageViewMode}
+                    aspectClass="aspect-square"
+                    originalPipLabel="Ảnh gốc"
+                  />
+                )}
               </div>
             ) : null}
 

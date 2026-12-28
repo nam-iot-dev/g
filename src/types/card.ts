@@ -146,6 +146,9 @@ export interface SceneIdentifyResult {
   objects: SceneObjectItem[];
   storyEn: string;
   storyVi: string;
+  openingQuestionEn?: string;
+  openingQuestionVi?: string;
+  suggestedReplies?: string[];
 }
 
 export interface OcrVocabItem {
@@ -343,6 +346,7 @@ export interface AppSettings {
   speechSpeed: SpeechSpeed;
   reminderEnabled: boolean;
   reminderTime: string;
+  maxSceneObjects?: number;
 }
 
 export interface DailyReviewStats {

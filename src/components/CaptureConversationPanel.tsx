@@ -47,12 +47,21 @@ interface CaptureChatTurn {
   usefulPhrase?: CaptureChatUsefulPhrase | null;
 }
 
+export interface InitialGreetingSeed {
+  textEn: string;
+  textVi?: string;
+  suggestedReplies?: string[];
+}
+
 interface CaptureConversationPanelProps {
   context: CaptureChatContext;
   cards: VocabCard[];
   defaultSpeechSpeed: SpeechSpeed;
   embedded?: boolean;
   closeLabel?: string;
+  hideCloseButton?: boolean;
+  initialGreeting?: InitialGreetingSeed;
+  autoSpeakTrigger?: 'mount' | 'scroll';
   onSavePhraseToDeck: (candidate: IdentifiedCandidate) => void;
   onRecordSpeakingPractice: () => void;
   onNoVoice: () => void;
@@ -68,6 +77,9 @@ export function CaptureConversationPanel({
   defaultSpeechSpeed,
   embedded = false,
   closeLabel = 'Xem kết quả',
+  hideCloseButton = false,
+  initialGreeting,
+  autoSpeakTrigger = 'mount',
   onSavePhraseToDeck,
   onRecordSpeakingPractice,
   onNoVoice,
@@ -76,16 +88,18 @@ export function CaptureConversationPanel({
   const [turns, setTurns] = useState<CaptureChatTurn[]>([]);
   const [suggestedReplies, setSuggestedReplies] = useState<string[]>([]);
   const [inputText, setInputText] = useState('');
-  const [starting, setStarting] = useState(true);
+  const [starting, setStarting] = useState(!initialGreeting?.textEn);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showViMap, setShowViMap] = useState<Record<string, boolean>>({});
   const [isListening, setIsListening] = useState(false);
   const [mascotImgFailed, setMascotImgFailed] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(true);
+  const [hasSpokenGreeting, setHasSpokenGreeting] = useState(false);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recRef = useRef<any>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const autoSpeakRef = useRef(autoSpeak);
   autoSpeakRef.current = autoSpeak;
@@ -94,6 +108,9 @@ export function CaptureConversationPanel({
   speechRateRef.current = speechRate;
   const contextRef = useRef(context);
   contextRef.current = context;
+  const initialGreetingRef = useRef(initialGreeting);
+  initialGreetingRef.current = initialGreeting;
+  const spokenGreetingKeyRef = useRef<string | null>(null);
 
   const contextKey = JSON.stringify([
     context.mode,
@@ -162,8 +179,9 @@ export function CaptureConversationPanel({
             ? data.suggestedReplies.filter((s: unknown): s is string => typeof s === 'string')
             : [],
         );
-        if (autoSpeakRef.current) {
+        if (autoSpeakRef.current && autoSpeakTrigger === 'mount') {
           speakEnglishWord(firstTurn.textEn, speechRateRef.current, { onError: () => undefined });
+          setHasSpokenGreeting(true);
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -174,10 +192,47 @@ export function CaptureConversationPanel({
         }
       }
     },
-    [],
+    [autoSpeakTrigger],
   );
 
   useEffect(() => {
+    const seed = initialGreetingRef.current;
+    spokenGreetingKeyRef.current = null;
+    setHasSpokenGreeting(false);
+
+    if (seed && seed.textEn.trim()) {
+      const firstId = `lumi-seed-${contextKey.length}-${Date.now()}`;
+      const firstTurn: CaptureChatTurn = {
+        id: firstId,
+        sender: 'ai',
+        textEn: seed.textEn.trim(),
+        textVi: seed.textVi?.trim() || '',
+        usefulPhrase: null,
+      };
+      setTurns([firstTurn]);
+      setSuggestedReplies(
+        Array.isArray(seed.suggestedReplies)
+          ? seed.suggestedReplies.filter((s) => typeof s === 'string' && s.trim())
+          : [],
+      );
+      setShowViMap({ [firstId]: true });
+      setErrorMsg(null);
+      setStarting(false);
+      if (autoSpeakRef.current && autoSpeakTrigger === 'mount') {
+        spokenGreetingKeyRef.current = contextKey;
+        setHasSpokenGreeting(true);
+        speakEnglishWord(firstTurn.textEn, speechRateRef.current, { onError: () => undefined });
+      }
+      return () => {
+        stopSpeaking();
+        try {
+          recRef.current?.stop();
+        } catch {
+          // Ignore stop cleanup error
+        }
+      };
+    }
+
     const controller = new AbortController();
     void startConversation(controller.signal);
     return () => {
@@ -189,11 +244,40 @@ export function CaptureConversationPanel({
         // Ignore stop cleanup error
       }
     };
-  }, [contextKey, startConversation]);
+  }, [autoSpeakTrigger, contextKey, startConversation]);
+
+  // Auto-read opening question when user scrolls down into view
+  useEffect(() => {
+    if (autoSpeakTrigger !== 'scroll' || !autoSpeak) return;
+    if (turns.length === 0 || turns[0].sender !== 'ai') return;
+    if (spokenGreetingKeyRef.current === contextKey) return;
+    const node = panelRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+
+    const firstText = turns[0].textEn;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          if (spokenGreetingKeyRef.current !== contextKey) {
+            spokenGreetingKeyRef.current = contextKey;
+            setHasSpokenGreeting(true);
+            speakEnglishWord(firstText, speechRateRef.current, { onError: () => undefined });
+          }
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(node);
+
+    return () => observer.disconnect();
+  }, [autoSpeak, autoSpeakTrigger, contextKey, turns]);
 
   useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [turns.length, starting, sending]);
+    if (turns.length > 1 || sending) {
+      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }, [turns.length, sending]);
 
   const handleSavePhrase = (phrase: string, meaningVi: string, ipa?: string) => {
     const cleanPhrase = phrase.trim();
@@ -359,6 +443,8 @@ export function CaptureConversationPanel({
 
   return (
     <div
+      ref={panelRef}
+      data-testid="live-dialogue-panel"
       className={`${
         embedded ? 'w-full' : 'max-w-2xl w-full mx-auto'
       } studio-card rounded-3xl overflow-hidden flex flex-col shadow-sm`}
@@ -413,10 +499,18 @@ export function CaptureConversationPanel({
               Hội thoại cùng Lumi
             </h2>
             <p className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8] truncate">
-              <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">{context.objectWord}</span>
-              {context.meaningVi ? (
-                <span className="hidden sm:inline"> · {context.meaningVi}</span>
-              ) : null}
+              {autoSpeakTrigger === 'scroll' && hasSpokenGreeting ? (
+                <span className="font-semibold text-[#059669] dark:text-[#34D399]">
+                  Đã đọc sẵn câu hỏi · Trả lời ngay bên dưới
+                </span>
+              ) : (
+                <>
+                  <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">{context.objectWord}</span>
+                  {context.meaningVi ? (
+                    <span className="hidden sm:inline"> · {context.meaningVi}</span>
+                  ) : null}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -455,18 +549,20 @@ export function CaptureConversationPanel({
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             <span className={embedded ? 'hidden' : 'hidden sm:inline'}>Hỏi lại</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              stopSpeaking();
-              onClose();
-            }}
-            aria-label={closeLabel}
-            className="min-h-[36px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] text-[12.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className={embedded ? 'hidden sm:inline' : ''}>{closeLabel}</span>
-          </button>
+          {!hideCloseButton && (
+            <button
+              type="button"
+              onClick={() => {
+                stopSpeaking();
+                onClose();
+              }}
+              aria-label={closeLabel}
+              className="min-h-[36px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[#FFFFFF] dark:bg-[#111827] hover:bg-[#F1F5F9] dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] text-[12.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className={embedded ? 'hidden sm:inline' : ''}>{closeLabel}</span>
+            </button>
+          )}
         </div>
       </div>
 

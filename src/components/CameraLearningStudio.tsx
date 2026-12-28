@@ -5,22 +5,27 @@ import {
   ChevronLeft,
   ChevronRight,
   HelpCircle,
-  MessageCircle,
   Mic,
   MicOff,
   RotateCcw,
   Volume2,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   IdentifiedCandidate,
   SceneIdentifyResult,
+  SpeechSpeed,
   VocabCard,
 } from '../types/card';
 import { isCardInDeck } from '../utils/deckLogic';
 import { getWordIpa } from '../utils/ipaLookup';
 import { compareEnglishSentences } from '../utils/practiceLogic';
+import {
+  SCENE_FALLBACK_BOXES,
+  buildSceneOpeningDialogue,
+} from '../utils/sceneConfig';
 import { playCorrectSfx, playTapSfx, playWrongSfx } from '../utils/sfx';
 import {
   speakEnglishWord,
@@ -28,38 +33,33 @@ import {
   stopSpeaking,
   type EnglishAccent,
 } from '../utils/speech';
+import {
+  CaptureConversationPanel,
+  type CaptureChatContext,
+} from './CaptureConversationPanel';
 
-type StudioTab = 'vocab' | 'story' | 'practice';
+type SecondaryTab = 'story' | 'practice';
 
 interface CameraLearningStudioProps {
   sceneResult: SceneIdentifyResult;
   capturedImageUrl: string | null;
   croppedSceneImages: Record<number, string>;
-  maxSceneLabels: 2 | 3 | 4;
-  onChangeMaxLabels: (cap: 2 | 3 | 4) => void;
+  maxSceneLabels: number;
   selectedIdx: number;
   onSelectIdx: (idx: number) => void;
   sceneSlowSpeed: boolean;
-  onToggleSlowSpeed: () => void;
+  defaultSpeechSpeed: SpeechSpeed;
   cards: VocabCard[];
-  chatOpen: boolean;
   sceneWordbookId: string;
+  chatContext: CaptureChatContext;
   onSaveCard: (card: IdentifiedCandidate) => void;
   onSaveBatchCards: (cards: IdentifiedCandidate[]) => void;
-  onOpenChat: () => void;
   onRetryCamera: () => void;
   onRecordSpeakingPractice: () => void;
   onNoVoice: () => void;
   huntMatchedWord?: string | null;
   huntDexCode?: string | null;
 }
-
-const FALLBACK_BOXES: [number, number, number, number][] = [
-  [14, 8, 56, 44],
-  [48, 28, 86, 66],
-  [16, 56, 60, 90],
-  [58, 66, 90, 94],
-];
 
 const EXTRA_QUIZ_DISTRACTORS = [
   'cửa sổ bằng gỗ',
@@ -75,24 +75,25 @@ export function CameraLearningStudio({
   capturedImageUrl,
   croppedSceneImages,
   maxSceneLabels,
-  onChangeMaxLabels,
   selectedIdx,
   onSelectIdx,
   sceneSlowSpeed,
-  onToggleSlowSpeed,
+  defaultSpeechSpeed,
   cards,
-  chatOpen,
   sceneWordbookId,
+  chatContext,
   onSaveCard,
   onSaveBatchCards,
-  onOpenChat,
   onRetryCamera,
   onRecordSpeakingPractice,
   onNoVoice,
   huntMatchedWord,
   huntDexCode,
 }: CameraLearningStudioProps) {
-  const [studioTab, setStudioTab] = useState<StudioTab>('vocab');
+  // Compact extension-style vocabulary popover starts CLOSED so scrolling down
+  // leads straight into the live running conversation with Lumi.
+  const [vocabPopoverOpen, setVocabPopoverOpen] = useState(false);
+  const [secondaryTab, setSecondaryTab] = useState<SecondaryTab>('story');
   const [accent, setAccent] = useState<EnglishAccent>('US');
   const [activeSubTarget, setActiveSubTarget] = useState<'example' | 'story' | null>(null);
   const [activeSubWordIdx, setActiveSubWordIdx] = useState<number>(-1);
@@ -119,6 +120,20 @@ export function CameraLearningStudio({
   const activeObj = visibleObjects[clampedIdx] ?? visibleObjects[0] ?? null;
   const speechRate = sceneSlowSpeed ? 0.72 : 0.96;
 
+  const dialogue = useMemo(
+    () => buildSceneOpeningDialogue(sceneResult, visibleObjects.length),
+    [sceneResult, visibleObjects.length],
+  );
+
+  const initialGreeting = useMemo(
+    () => ({
+      textEn: dialogue.questionEn,
+      textVi: dialogue.questionVi,
+      suggestedReplies: dialogue.suggestedReplies,
+    }),
+    [dialogue.questionEn, dialogue.questionVi, dialogue.suggestedReplies],
+  );
+
   useEffect(() => {
     return () => {
       stopSubRef.current?.();
@@ -133,14 +148,55 @@ export function CameraLearningStudio({
   useEffect(() => {
     setSpokenText('');
     setMicError(null);
-  }, [clampedIdx, studioTab]);
+  }, [clampedIdx, secondaryTab]);
 
   useEffect(() => {
     setQuizIdx(0);
     setQuizChoice(null);
     setQuizScore(0);
     setQuizDone(false);
+    setVocabPopoverOpen(false);
   }, [sceneResult]);
+
+  // Close vocabulary extension popover on Escape key
+  useEffect(() => {
+    if (!vocabPopoverOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setVocabPopoverOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [vocabPopoverOpen]);
+
+  const speakWord = (text: string, nextAccent: EnglishAccent = accent) => {
+    stopSubRef.current?.();
+    setActiveSubTarget(null);
+    setActiveSubWordIdx(-1);
+    speakEnglishWord(text, speechRate, { onError: onNoVoice }, nextAccent);
+  };
+
+  const playSynced = (target: 'example' | 'story', textEn: string) => {
+    stopSubRef.current?.();
+    setActiveSubTarget(target);
+    setActiveSubWordIdx(0);
+    stopSubRef.current = speakWithSyncedSubtitles(
+      textEn,
+      speechRate,
+      (wordIdx) => setActiveSubWordIdx(wordIdx),
+      {
+        onEnd: () => {
+          setActiveSubTarget(null);
+          setActiveSubWordIdx(-1);
+        },
+        onError: () => {
+          setActiveSubTarget(null);
+          setActiveSubWordIdx(-1);
+        },
+      },
+    );
+  };
 
   const buildCandidate = (
     obj: SceneIdentifyResult['objects'][number],
@@ -167,35 +223,6 @@ export function CameraLearningStudio({
     .map((obj, idx) => ({ obj, idx }))
     .filter(({ obj }) => !isCardInDeck(cards, obj.word, 'en'));
 
-  const speakWord = (text: string, nextAccent: EnglishAccent = accent) => {
-    stopSubRef.current?.();
-    setActiveSubTarget(null);
-    setActiveSubWordIdx(-1);
-    speakEnglishWord(text, speechRate, { onError: onNoVoice }, nextAccent);
-  };
-
-  const playSynced = (target: 'example' | 'story', textEn: string) => {
-    stopSubRef.current?.();
-    setActiveSubTarget(target);
-    setActiveSubWordIdx(0);
-    stopSubRef.current = speakWithSyncedSubtitles(
-      textEn,
-      speechRate,
-      (wordIdx) => setActiveSubWordIdx(wordIdx),
-      {
-        onEnd: () => {
-          setActiveSubTarget(null);
-          setActiveSubWordIdx(-1);
-        },
-        onError: () => {
-          setActiveSubTarget(null);
-          setActiveSubWordIdx(-1);
-          onNoVoice();
-        },
-      },
-    );
-  };
-
   const quizItem = visibleObjects[quizIdx] ?? visibleObjects[0];
   const quizOptions = useMemo(() => {
     if (!quizItem) return [];
@@ -210,7 +237,6 @@ export function CameraLearningStudio({
       ).slice(0, Math.max(0, needed)),
     ].slice(0, 3);
     const merged = [quizItem.meaningVi, ...distractors];
-    // Deterministic shuffle per index so options don't jump on re-render
     return merged.sort((a, b) => {
       const ha = (a.charCodeAt(0) + quizIdx * 7) % 19;
       const hb = (b.charCodeAt(0) + quizIdx * 7) % 19;
@@ -277,246 +303,421 @@ export function CameraLearningStudio({
 
   const activeSaved = activeObj ? isCardInDeck(cards, activeObj.word, 'en') : false;
 
-  const photoStage = (
-    <div className="studio-card rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-sm">
-      {huntMatchedWord && huntDexCode && (
-        <div className="rounded-2xl border border-[#059669]/30 bg-[#ECFDF5] dark:bg-[#059669]/15 px-3.5 py-2.5 text-[13.5px] font-semibold text-[#047857] dark:text-[#34D399]">
-          Đã phát hiện mục tiêu săn {huntDexCode} ({huntMatchedWord})! Bấm Lưu để mở khóa thưởng.
-        </div>
-      )}
+  const handleSelectObjectChip = (idx: number) => {
+    playTapSfx();
+    if (vocabPopoverOpen && idx === clampedIdx) {
+      setVocabPopoverOpen(false);
+      return;
+    }
+    onSelectIdx(idx);
+    setVocabPopoverOpen(true);
+    const target = visibleObjects[idx];
+    if (target) {
+      speakWord(target.word);
+    }
+  };
 
-      {/* Clean header row */}
-      <div className="flex items-center justify-between gap-2 text-[13px]">
-        <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
-          Chạm số trên ảnh để học từ
-        </span>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[12px] text-[#64748B] dark:text-[#94A3B8]">Số vật:</span>
-          <div
-            role="group"
-            aria-label="Giới hạn số vật trên ảnh"
-            className="inline-flex items-center p-0.5 rounded-lg bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]"
-          >
-            {([2, 3, 4] as const).map((cap) => {
-              const active = maxSceneLabels === cap;
+  return (
+    <div className="max-w-[920px] mx-auto space-y-5">
+      {/* 1. Original Photo + Compact Word Strip + On-Click Extension Popover (zero settings clutter!) */}
+      <div className="studio-card rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-sm">
+        {huntMatchedWord && huntDexCode && (
+          <div className="rounded-2xl border border-[#059669]/30 bg-[#ECFDF5] dark:bg-[#059669]/15 px-3.5 py-2.5 text-[13.5px] font-semibold text-[#047857] dark:text-[#34D399]">
+            Đã phát hiện mục tiêu săn {huntDexCode} ({huntMatchedWord})! Bấm Lưu để mở khóa thưởng.
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2 text-[13px]">
+          <span className="font-semibold text-[#0F172A] dark:text-[#F1F5F9]">
+            Ảnh gốc · Chạm từ bên dưới để tra nhanh
+          </span>
+          <span className="text-[12.5px] font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums shrink-0">
+            {visibleObjects.length} từ
+          </span>
+        </div>
+
+        {/* Original Captured Scene Photo with interactive bounding box & pins */}
+        {capturedImageUrl && (
+          <div className="relative w-full aspect-[4/3] max-h-[520px] rounded-2xl overflow-hidden bg-[#060911] border border-[var(--border-hairline)] shadow-xs">
+            <img
+              src={capturedImageUrl}
+              alt="Ảnh khung cảnh vừa chụp"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+
+            {visibleObjects.map((obj, idx) => {
+              const [yMin, xMin, yMax, xMax] =
+                obj.box ?? SCENE_FALLBACK_BOXES[idx % SCENE_FALLBACK_BOXES.length];
+              const isSelected = vocabPopoverOpen && idx === clampedIdx;
+              const centerY = Math.min(92, Math.max(8, yMin + (yMax - yMin) * 0.5));
+              const centerX = Math.min(88, Math.max(12, xMin + (xMax - xMin) * 0.5));
+              const labelTopClass = yMin < 12 ? 'top-2' : '-top-3.5';
+              const labelSideClass = xMin > 65 ? 'right-1' : 'left-1';
+
+              if (isSelected) {
+                return (
+                  <button
+                    key={`active-box-${obj.word}-${idx}`}
+                    type="button"
+                    onClick={() => speakWord(obj.word)}
+                    style={{
+                      top: `${yMin}%`,
+                      left: `${xMin}%`,
+                      width: `${Math.max(14, xMax - xMin)}%`,
+                      height: `${Math.max(14, yMax - yMin)}%`,
+                    }}
+                    aria-label={`Đang mở từ ${obj.word} (${obj.meaningVi}), chạm để nghe lại`}
+                    aria-pressed="true"
+                    className="absolute rounded-xl border-2 border-[#60A5FA] bg-[#2563EB]/16 shadow-[0_0_0_3px_rgba(37,99,235,0.28)] z-20 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+                  >
+                    <span aria-hidden="true" className="absolute -top-0.5 -left-0.5 w-3.5 h-3.5 border-t-[3px] border-l-[3px] border-white rounded-tl-lg" />
+                    <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 border-t-[3px] border-r-[3px] border-white rounded-tr-lg" />
+                    <span aria-hidden="true" className="absolute -bottom-0.5 -left-0.5 w-3.5 h-3.5 border-b-[3px] border-l-[3px] border-white rounded-bl-lg" />
+                    <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 border-b-[3px] border-r-[3px] border-white rounded-br-lg" />
+                    <span
+                      className={`absolute ${labelTopClass} ${labelSideClass} px-2.5 py-0.5 rounded-lg bg-[#2563EB] text-white text-[12px] font-bold whitespace-nowrap shadow-md`}
+                    >
+                      {idx + 1}. {obj.word}
+                    </span>
+                  </button>
+                );
+              }
+
               return (
                 <button
-                  key={cap}
+                  key={`pin-${obj.word}-${idx}`}
                   type="button"
-                  onClick={() => onChangeMaxLabels(cap)}
-                  aria-pressed={active}
-                  className={`min-w-[28px] min-h-[26px] px-2 rounded-md text-[12px] font-bold tabular-nums cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#2563EB] text-white'
-                      : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
-                  }`}
+                  onClick={() => handleSelectObjectChip(idx)}
+                  style={{ top: `${centerY}%`, left: `${centerX}%` }}
+                  aria-label={`Mở thẻ từ vựng ${obj.word} (${obj.meaningVi})`}
+                  aria-pressed="false"
+                  className="group absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 min-w-[28px] px-2 rounded-full bg-[#0B1220]/82 hover:bg-[#2563EB] text-white text-[12px] font-bold ring-2 ring-white/85 shadow-md inline-flex items-center gap-1 cursor-pointer transition-all hover:scale-105 whitespace-nowrap"
                 >
-                  {cap}
+                  <span className="tabular-nums">{idx + 1}</span>
+                  <span className="hidden group-hover:inline">{obj.word}</span>
                 </button>
               );
             })}
           </div>
-        </div>
-      </div>
+        )}
 
-      {/* Crisp photo with single active bounding box + minimal numbered pins for others */}
-      {capturedImageUrl && (
-        <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#060911] border border-[var(--border-hairline)]">
-          <img
-            src={capturedImageUrl}
-            alt="Ảnh khung cảnh vừa chụp"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
-          />
-
-          {visibleObjects.map((obj, idx) => {
-            const [yMin, xMin, yMax, xMax] = obj.box ?? FALLBACK_BOXES[idx % FALLBACK_BOXES.length];
-            const isSelected = idx === clampedIdx;
-            const centerY = Math.min(92, Math.max(8, yMin + (yMax - yMin) * 0.5));
-            const centerX = Math.min(88, Math.max(12, xMin + (xMax - xMin) * 0.5));
-            const labelTopClass = yMin < 12 ? 'top-2' : '-top-3.5';
-            const labelSideClass = xMin > 65 ? 'right-1' : 'left-1';
-
-            if (isSelected) {
-              return (
-                <button
-                  key={`active-box-${obj.word}-${idx}`}
-                  type="button"
-                  onClick={() => speakWord(obj.word)}
-                  style={{
-                    top: `${yMin}%`,
-                    left: `${xMin}%`,
-                    width: `${Math.max(14, xMax - xMin)}%`,
-                    height: `${Math.max(14, yMax - yMin)}%`,
-                  }}
-                  aria-label={`Đang chọn ${obj.word} (${obj.meaningVi}), chạm để nghe lại`}
-                  aria-pressed="true"
-                  className="absolute rounded-xl border-2 border-[#60A5FA] bg-[#2563EB]/16 shadow-[0_0_0_3px_rgba(37,99,235,0.28)] z-20 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
-                >
-                  <span aria-hidden="true" className="absolute -top-0.5 -left-0.5 w-3.5 h-3.5 border-t-[3px] border-l-[3px] border-white rounded-tl-lg" />
-                  <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 w-3.5 h-3.5 border-t-[3px] border-r-[3px] border-white rounded-tr-lg" />
-                  <span aria-hidden="true" className="absolute -bottom-0.5 -left-0.5 w-3.5 h-3.5 border-b-[3px] border-l-[3px] border-white rounded-bl-lg" />
-                  <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 border-b-[3px] border-r-[3px] border-white rounded-br-lg" />
-                  <span
-                    className={`absolute ${labelTopClass} ${labelSideClass} px-2.5 py-0.5 rounded-lg bg-[#2563EB] text-white text-[12px] font-bold whitespace-nowrap shadow-md`}
+        {/* Compact Vocabulary Strip right below the photo — click any word to open mini extension popover */}
+        <div className="space-y-2 relative">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {visibleObjects.map((obj, idx) => {
+                const isOpen = vocabPopoverOpen && idx === clampedIdx;
+                const saved = isCardInDeck(cards, obj.word, 'en');
+                const thumb = croppedSceneImages[idx] || capturedImageUrl;
+                return (
+                  <button
+                    key={`chip-${obj.word}-${idx}`}
+                    type="button"
+                    onClick={() => handleSelectObjectChip(idx)}
+                    aria-expanded={isOpen}
+                    className={`min-h-[38px] pl-1 pr-2.5 rounded-xl border flex items-center gap-1.5 text-left cursor-pointer transition-all whitespace-nowrap ${
+                      isOpen
+                        ? 'border-[#2563EB] bg-[#2563EB] text-white shadow-sm'
+                        : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]/60'
+                    }`}
                   >
-                    {idx + 1}. {obj.word}
-                  </span>
-                </button>
-              );
-            }
+                    <span className="w-7 h-7 rounded-lg overflow-hidden bg-[#E2E8F0] dark:bg-[#1E293B] shrink-0 block">
+                      {thumb && (
+                        <img
+                          src={thumb}
+                          alt=""
+                          aria-hidden="true"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </span>
+                    <span className="text-[13px] font-bold">
+                      {idx + 1}. {obj.word}
+                    </span>
+                    {saved && (
+                      <Check
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isOpen ? 'text-white' : 'text-[#059669] dark:text-[#34D399]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
-            return (
-              <button
-                key={`pin-${obj.word}-${idx}`}
-                type="button"
-                onClick={() => {
-                  onSelectIdx(idx);
-                  speakWord(obj.word);
-                }}
-                style={{ top: `${centerY}%`, left: `${centerX}%` }}
-                aria-label={`Chọn từ ${obj.word} (${obj.meaningVi})`}
-                aria-pressed="false"
-                className="group absolute -translate-x-1/2 -translate-y-1/2 z-30 h-7 min-w-[28px] px-2 rounded-full bg-[#0B1220]/82 hover:bg-[#2563EB] text-white text-[12px] font-bold ring-2 ring-white/85 shadow-md inline-flex items-center gap-1 cursor-pointer transition-all hover:scale-105 whitespace-nowrap"
-              >
-                <span className="tabular-nums">{idx + 1}</span>
-                <span className="hidden group-hover:inline">{obj.word}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Detected objects thumbnail strip — all items visible with zero clipping */}
-      <div className="flex flex-wrap items-center gap-2">
-        {visibleObjects.map((obj, idx) => {
-          const isSelected = idx === clampedIdx;
-          const saved = isCardInDeck(cards, obj.word, 'en');
-          const thumb = croppedSceneImages[idx] || capturedImageUrl;
-          return (
             <button
-              key={`chip-${obj.word}-${idx}`}
               type="button"
-              onClick={() => {
-                onSelectIdx(idx);
-                speakWord(obj.word);
-              }}
-              aria-pressed={isSelected}
-              className={`min-h-[38px] pl-1 pr-2.5 rounded-xl border flex items-center gap-1.5 text-left cursor-pointer transition-all whitespace-nowrap ${
-                isSelected
-                  ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA]'
-                  : 'border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]/50'
+              disabled={missingObjects.length === 0}
+              onClick={() =>
+                onSaveBatchCards(missingObjects.map(({ obj, idx }) => buildCandidate(obj, idx)))
+              }
+              className={`min-h-[36px] px-3 rounded-xl text-[12.5px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                missingObjects.length === 0
+                  ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
+                  : 'bg-[#EFF6FF] dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] hover:bg-[#DBEAFE] dark:hover:bg-[#334155] border border-[#2563EB]/25 cursor-pointer'
               }`}
             >
-              <span className="w-7 h-7 rounded-lg overflow-hidden bg-[#E2E8F0] dark:bg-[#1E293B] shrink-0 block">
-                {thumb && (
-                  <img
-                    src={thumb}
-                    alt=""
-                    aria-hidden="true"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                )}
-              </span>
-              <span className="text-[13px] font-bold">
-                {idx + 1}. {obj.word}
-              </span>
-              {saved && (
-                <Check className="w-3.5 h-3.5 text-[#059669] dark:text-[#34D399] shrink-0" aria-hidden="true" />
+              {missingObjects.length === 0 ? (
+                <>
+                  <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Đã lưu {visibleObjects.length} từ</span>
+                </>
+              ) : (
+                <>
+                  <BookMarked className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>Lưu tất cả ({missingObjects.length})</span>
+                </>
               )}
             </button>
-          );
-        })}
-      </div>
+          </div>
 
-      {/* Primary actions row — cleanly balanced on mobile (zero orphan button!) */}
-      <div className="space-y-2 pt-0.5">
-        <button
-          type="button"
-          disabled={missingObjects.length === 0}
-          onClick={() =>
-            onSaveBatchCards(missingObjects.map(({ obj, idx }) => buildCandidate(obj, idx)))
-          }
-          className={`min-h-[44px] w-full px-4 py-2 rounded-xl text-[14px] font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
-            missingObjects.length === 0
-              ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
-              : 'duo-btn-blue cursor-pointer'
-          }`}
-        >
-          {missingObjects.length === 0 ? (
-            <>
-              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Đã lưu cả {visibleObjects.length} từ vào Bộ sưu tập</span>
-            </>
-          ) : (
-            <>
-              <BookMarked className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Lưu tất cả ({missingObjects.length} từ mới)</span>
-            </>
-          )}
-        </button>
-
-        <div className={`grid gap-2 ${chatOpen ? 'grid-cols-1' : 'grid-cols-2'}`}>
-          {!chatOpen && (
-            <button
-              type="button"
-              onClick={onOpenChat}
-              className="duo-btn-surface min-h-[42px] px-3 py-2 rounded-xl text-[#2563EB] dark:text-[#60A5FA] text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          {/* COMPACT EXTENSION-STYLE VOCABULARY POPOVER (appears on click only!) */}
+          {vocabPopoverOpen && activeObj && (
+            <div
+              role="dialog"
+              aria-label={`Tra nhanh từ ${activeObj.word}`}
+              data-testid="vocab-extension-popover"
+              className="mt-2 w-full max-w-[420px] rounded-2xl border border-[#2563EB]/30 bg-white dark:bg-[#0F172A] shadow-[0_18px_40px_-14px_rgba(15,23,42,0.32)] overflow-hidden"
             >
-              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Nói với Lumi</span>
-            </button>
+              <div className="px-3.5 py-2 bg-[#EFF6FF] dark:bg-[#1E293B] border-b border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                <span className="text-[11.5px] font-bold tracking-wide text-[#2563EB] dark:text-[#60A5FA] tabular-nums">
+                  Từ {clampedIdx + 1}/{visibleObjects.length}
+                  {activeObj.partOfSpeech ? ` · ${activeObj.partOfSpeech}` : ''}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <div className="inline-flex items-center p-0.5 rounded-md bg-white/80 dark:bg-[#0F172A] border border-[var(--border-hairline)]">
+                    {(['US', 'UK'] as const).map((acc) => (
+                      <button
+                        key={acc}
+                        type="button"
+                        onClick={() => {
+                          setAccent(acc);
+                          speakWord(activeObj.word, acc);
+                        }}
+                        aria-pressed={accent === acc}
+                        className={`min-h-[22px] px-1.5 rounded text-[10.5px] font-bold cursor-pointer transition-colors ${
+                          accent === acc
+                            ? 'bg-[#2563EB] text-white'
+                            : 'text-[#64748B] dark:text-[#94A3B8]'
+                        }`}
+                      >
+                        {acc}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setVocabPopoverOpen(false)}
+                    aria-label="Đóng ô từ vựng"
+                    className="w-6 h-6 rounded-md hover:bg-black/10 dark:hover:bg-white/10 text-[#475569] dark:text-[#CBD5E1] inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                      <h3 className="font-display-serif text-[24px] font-bold leading-tight text-[#0F172A] dark:text-[#F1F5F9]">
+                        {activeObj.word}
+                      </h3>
+                      <span className="text-[13px] font-mono text-[#2563EB] dark:text-[#60A5FA]">
+                        {activeObj.phonetic || getWordIpa(activeObj.word)}
+                      </span>
+                    </div>
+                    <p className="text-[15.5px] font-semibold text-[#334155] dark:text-[#E2E8F0]">
+                      {activeObj.meaningVi}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => speakWord(activeObj.word)}
+                    aria-label={`Nghe phát âm từ ${activeObj.word}`}
+                    className="w-9 h-9 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#111827] hover:border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                {activeObj.exampleEn && (
+                  <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#111827] border border-[var(--border-hairline)] space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] leading-snug">
+                        {activeObj.exampleEn
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .map((w, wIdx) => {
+                            const highlighted =
+                              activeSubTarget === 'example' && activeSubWordIdx === wIdx;
+                            return (
+                              <span
+                                key={`${w}-${wIdx}`}
+                                className={`inline-block mr-1 px-0.5 rounded transition-colors ${
+                                  highlighted ? 'bg-[#2563EB] text-white' : ''
+                                }`}
+                              >
+                                {w}
+                              </span>
+                            );
+                          })}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => playSynced('example', activeObj.exampleEn)}
+                        aria-label="Nghe câu ví dụ"
+                        className="w-7 h-7 rounded-lg bg-white dark:bg-[#0F172A] border border-[var(--border-hairline)] text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <p className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8] leading-snug">
+                      {activeObj.exampleVi}
+                    </p>
+                  </div>
+                )}
+
+                {activeObj.collocations.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {activeObj.collocations.slice(0, 3).map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        onClick={() => speakWord(col)}
+                        className="min-h-[28px] px-2 rounded-lg border border-[var(--border-hairline)] bg-white dark:bg-[#111827] hover:border-[#2563EB] text-[12px] font-medium text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Volume2 className="w-3 h-3 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
+                        <span>{col}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <div className="pt-1.5 border-t border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                  {visibleObjects.length > 1 ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label="Từ trước"
+                        onClick={() => {
+                          const prev = (clampedIdx - 1 + visibleObjects.length) % visibleObjects.length;
+                          onSelectIdx(prev);
+                          speakWord(visibleObjects[prev].word);
+                        }}
+                        className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] hover:border-[#2563EB] text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Từ tiếp theo"
+                        onClick={() => {
+                          const next = (clampedIdx + 1) % visibleObjects.length;
+                          onSelectIdx(next);
+                          speakWord(visibleObjects[next].word);
+                        }}
+                        className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] hover:border-[#2563EB] text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center justify-center cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ) : (
+                    <span />
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={activeSaved}
+                    onClick={() => {
+                      playCorrectSfx();
+                      onSaveCard(buildCandidate(activeObj, clampedIdx));
+                    }}
+                    className={`min-h-[34px] px-3.5 rounded-xl text-[12.5px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
+                      activeSaved
+                        ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
+                        : 'duo-btn-blue cursor-pointer'
+                    }`}
+                  >
+                    {activeSaved ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Đã lưu</span>
+                      </>
+                    ) : (
+                      <>
+                        <BookMarked className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Lưu từ</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
           )}
+        </div>
+
+        {/* Slim Retry Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-hairline)]">
+          <span className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8]">
+            Lướt xuống là hội thoại cùng Lumi bắt đầu ngay
+          </span>
           <button
             type="button"
             onClick={onRetryCamera}
-            className="duo-btn-surface min-h-[42px] px-3 py-2 rounded-xl text-[#0F172A] dark:text-[#F1F5F9] text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+            className="duo-btn-surface min-h-[36px] px-3.5 py-1.5 rounded-xl text-[#0F172A] dark:text-[#F1F5F9] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
-            <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Chụp ảnh khác</span>
           </button>
         </div>
       </div>
-    </div>
-  );
 
-  // If chat is open, render the photo stage only (parent renders CaptureConversationPanel on the right)
-  if (chatOpen) {
-    return photoStage;
-  }
+      {/* 2. FIRST SECTION BELOW PHOTO: Live, Already-Started Conversation (NO extra click to start!) */}
+      <CaptureConversationPanel
+        embedded
+        hideCloseButton
+        context={chatContext}
+        cards={cards}
+        defaultSpeechSpeed={defaultSpeechSpeed}
+        initialGreeting={initialGreeting}
+        autoSpeakTrigger="scroll"
+        onSavePhraseToDeck={onSaveCard}
+        onRecordSpeakingPractice={onRecordSpeakingPractice}
+        onNoVoice={onNoVoice}
+        onClose={onRetryCamera}
+      />
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <div className="lg:col-span-6">{photoStage}</div>
-
-      {/* Right Column: Always-Open Learning Studio */}
-      <div className="lg:col-span-6 studio-card rounded-3xl overflow-hidden shadow-sm">
-        {/* Studio Mode Switcher */}
-        <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
+      {/* 3. Secondary Optional Card: Full Scene Description & Quick Recall Practice */}
+      <div className="studio-card rounded-3xl overflow-hidden shadow-sm">
+        <div className="px-4 sm:px-5 pt-3.5 pb-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
           <div
             role="tablist"
-            aria-label="Chế độ học từ ảnh"
+            aria-label="Học mở rộng từ ảnh"
             className="inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]"
           >
             {(
               [
-                { id: 'vocab', label: 'Từ vựng' },
-                { id: 'story', label: 'Cả cảnh' },
-                { id: 'practice', label: 'Luyện nhanh' },
+                { id: 'story', label: 'Mô tả cả cảnh' },
+                { id: 'practice', label: 'Luyện nói & Nhớ nhanh' },
               ] as const
             ).map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
-                aria-selected={studioTab === tab.id}
+                aria-selected={secondaryTab === tab.id}
                 onClick={() => {
                   playTapSfx();
-                  setStudioTab(tab.id);
+                  setSecondaryTab(tab.id);
                 }}
-                className={`min-h-[34px] px-3 py-1 rounded-lg text-[13px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                  studioTab === tab.id
+                className={`min-h-[32px] px-3 py-1 rounded-lg text-[13px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  secondaryTab === tab.id
                     ? 'bg-white dark:bg-[#1E293B] text-[#2563EB] dark:text-[#60A5FA] shadow-xs'
                     : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-[#F1F5F9]'
                 }`}
@@ -525,217 +726,18 @@ export function CameraLearningStudio({
               </button>
             ))}
           </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <div className="inline-flex items-center p-0.5 rounded-lg bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]">
-              {(['US', 'UK'] as const).map((acc) => (
-                <button
-                  key={acc}
-                  type="button"
-                  onClick={() => {
-                    setAccent(acc);
-                    if (activeObj) speakWord(activeObj.word, acc);
-                  }}
-                  aria-pressed={accent === acc}
-                  className={`min-h-[28px] px-2 rounded-md text-[11.5px] font-bold cursor-pointer transition-colors ${
-                    accent === acc
-                      ? 'bg-[#2563EB] text-white'
-                      : 'text-[#64748B] dark:text-[#94A3B8] hover:text-[#0F172A] dark:hover:text-white'
-                  }`}
-                >
-                  {acc}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={onToggleSlowSpeed}
-              aria-pressed={sceneSlowSpeed}
-              className={`min-h-[30px] px-2.5 rounded-lg border text-[12px] font-semibold tabular-nums cursor-pointer transition-colors whitespace-nowrap ${
-                sceneSlowSpeed
-                  ? 'border-[#2563EB] bg-[#2563EB]/12 text-[#2563EB] dark:text-[#60A5FA]'
-                  : 'border-[var(--border-hairline)] bg-white dark:bg-[#111827] text-[#64748B] dark:text-[#94A3B8]'
-              }`}
-            >
-              {sceneSlowSpeed ? '0.7x' : '1.0x'}
-            </button>
-          </div>
+          <span className="text-[12px] text-[#64748B] dark:text-[#94A3B8] tabular-nums">
+            {visibleObjects.length} từ trong ảnh
+          </span>
         </div>
 
-        {/* Tab 1: Active Vocabulary Breakdown (Open by default!) */}
-        {studioTab === 'vocab' && activeObj && (
-          <div className="p-4 sm:p-5 space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <p className="text-[12.5px] font-medium text-[#64748B] dark:text-[#94A3B8] tabular-nums">
-                  Từ {clampedIdx + 1}/{visibleObjects.length}
-                  {activeObj.partOfSpeech ? ` · ${activeObj.partOfSpeech}` : ''}
-                </p>
-                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                  <h2 className="font-display-serif text-[32px] font-bold leading-tight text-[#0F172A] dark:text-[#F1F5F9]">
-                    {activeObj.word}
-                  </h2>
-                  <span className="text-[15px] font-mono text-[#2563EB] dark:text-[#60A5FA]">
-                    {activeObj.phonetic || getWordIpa(activeObj.word)}
-                  </span>
-                </div>
-                <p className="text-[18px] font-semibold text-[#334155] dark:text-[#E2E8F0]">
-                  {activeObj.meaningVi}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => speakWord(activeObj.word)}
-                  aria-label={`Nghe phát âm từ ${activeObj.word}`}
-                  className="min-w-[42px] min-h-[42px] rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] hover:border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA] inline-flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <Volume2 className="w-5 h-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  disabled={activeSaved}
-                  onClick={() => {
-                    playCorrectSfx();
-                    onSaveCard(buildCandidate(activeObj, clampedIdx));
-                  }}
-                  className={`min-h-[42px] px-4 rounded-xl text-[13.5px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap ${
-                    activeSaved
-                      ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
-                      : 'duo-btn-blue cursor-pointer'
-                  }`}
-                >
-                  {activeSaved ? (
-                    <>
-                      <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Đã lưu</span>
-                    </>
-                  ) : (
-                    <>
-                      <BookMarked className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>Lưu từ</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Bilingual Example Sentence */}
-            <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                  Ví dụ thực tế từ ảnh
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    playSynced('example', activeObj.exampleEn || activeObj.word)
-                  }
-                  className="min-h-[30px] px-2.5 rounded-lg bg-white dark:bg-[#111827] border border-[var(--border-hairline)] hover:border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA] text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Nghe câu</span>
-                </button>
-              </div>
-
-              <p className="text-[16px] font-semibold leading-relaxed text-[#0F172A] dark:text-[#F1F5F9]">
-                {activeObj.exampleEn
-                  .split(/\s+/)
-                  .filter(Boolean)
-                  .map((w, wIdx) => {
-                    const highlighted =
-                      activeSubTarget === 'example' && activeSubWordIdx === wIdx;
-                    return (
-                      <span
-                        key={`${w}-${wIdx}`}
-                        className={`inline-block mr-1 px-0.5 rounded transition-colors ${
-                          highlighted ? 'bg-[#2563EB] text-white' : ''
-                        }`}
-                      >
-                        {w}
-                      </span>
-                    );
-                  })}
-              </p>
-              <p className="text-[14px] text-[#475569] dark:text-[#94A3B8] leading-relaxed">
-                {activeObj.exampleVi}
-              </p>
-            </div>
-
-            {/* Interactive Collocations */}
-            {activeObj.collocations.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-[12.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                  Cụm từ hay đi kèm (chạm để nghe)
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {activeObj.collocations.slice(0, 4).map((col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      onClick={() => speakWord(col)}
-                      className="min-h-[36px] px-3 rounded-xl border border-[var(--border-hairline)] bg-white dark:bg-[#0F172A] hover:border-[#2563EB] text-[13.5px] font-semibold text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <Volume2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" aria-hidden="true" />
-                      <span>{col}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Quick action row: Practice right here + Prev/Next */}
-            <div className="pt-2 border-t border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setStudioTab('practice')}
-                className="min-h-[38px] px-3.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1E293B] hover:bg-[#DBEAFE] dark:hover:bg-[#334155] text-[#2563EB] dark:text-[#60A5FA] text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Mic className="w-4 h-4" aria-hidden="true" />
-                <span>Luyện nói &amp; nhớ ngay</span>
-              </button>
-
-              {visibleObjects.length > 1 && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Vật trước"
-                    onClick={() => {
-                      const next = (clampedIdx - 1 + visibleObjects.length) % visibleObjects.length;
-                      onSelectIdx(next);
-                      speakWord(visibleObjects[next].word);
-                    }}
-                    className="min-w-[38px] min-h-[38px] rounded-xl border border-[var(--border-hairline)] hover:border-[#2563EB] text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center justify-center cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Vật tiếp theo"
-                    onClick={() => {
-                      const next = (clampedIdx + 1) % visibleObjects.length;
-                      onSelectIdx(next);
-                      speakWord(visibleObjects[next].word);
-                    }}
-                    className="min-w-[38px] min-h-[38px] rounded-xl border border-[var(--border-hairline)] hover:border-[#2563EB] text-[#0F172A] dark:text-[#F1F5F9] inline-flex items-center justify-center cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Tab 2: Full Bilingual Scene Description + All Words Checklist */}
-        {studioTab === 'story' && (
-          <div className="p-4 sm:p-5 space-y-4">
+        {secondaryTab === 'story' && (
+          <div className="p-4 sm:p-5 space-y-3">
             {sceneResult.storyEn ? (
               <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12.5px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                    Mô tả toàn bộ khung cảnh
+                    Đoạn mô tả song ngữ
                   </span>
                   <button
                     type="button"
@@ -776,75 +778,11 @@ export function CameraLearningStudio({
                 Chưa có đoạn mô tả cho ảnh này.
               </p>
             )}
-
-            <div className="space-y-2">
-              <p className="text-[12.5px] font-semibold text-[#64748B] dark:text-[#94A3B8]">
-                Danh sách từ trong ảnh ({visibleObjects.length} từ)
-              </p>
-              <div className="divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] rounded-2xl overflow-hidden">
-                {visibleObjects.map((obj, idx) => {
-                  const saved = isCardInDeck(cards, obj.word, 'en');
-                  return (
-                    <div
-                      key={`row-${obj.word}-${idx}`}
-                      className="px-3.5 py-2.5 bg-white dark:bg-[#0F172A] flex items-center justify-between gap-2.5"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectIdx(idx);
-                          setStudioTab('vocab');
-                          speakWord(obj.word);
-                        }}
-                        className="min-w-0 flex-1 text-left cursor-pointer"
-                      >
-                        <div className="flex flex-wrap items-baseline gap-x-2">
-                          <span className="text-[14.5px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                            {idx + 1}. {obj.word}
-                          </span>
-                          <span className="text-[12px] font-mono text-[#2563EB] dark:text-[#60A5FA]">
-                            {obj.phonetic || getWordIpa(obj.word)}
-                          </span>
-                        </div>
-                        <p className="text-[12.5px] text-[#64748B] dark:text-[#94A3B8] truncate">
-                          {obj.meaningVi}
-                        </p>
-                      </button>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => speakWord(obj.word)}
-                          aria-label={`Nghe từ ${obj.word}`}
-                          className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center cursor-pointer"
-                        >
-                          <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={saved}
-                          onClick={() => onSaveCard(buildCandidate(obj, idx))}
-                          className={`min-h-[32px] px-2.5 rounded-lg text-[12px] font-semibold ${
-                            saved
-                              ? 'bg-[#059669]/12 text-[#059669] dark:text-[#34D399] cursor-default'
-                              : 'bg-[#2563EB] text-white cursor-pointer'
-                          }`}
-                        >
-                          {saved ? 'Đã lưu' : 'Lưu'}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
           </div>
         )}
 
-        {/* Tab 3: Active Recall Quiz + Real Pronunciation Check */}
-        {studioTab === 'practice' && activeObj && (
+        {secondaryTab === 'practice' && activeObj && (
           <div className="p-4 sm:p-5 space-y-5">
-            {/* Block A: Real Pronunciation Mic */}
             <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[13px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
@@ -919,7 +857,6 @@ export function CameraLearningStudio({
               )}
             </div>
 
-            {/* Block B: Instant Recall Quiz */}
             {quizItem && (
               <div className="p-4 rounded-2xl bg-[#F8FAFC] dark:bg-[#0F172A] border border-[var(--border-hairline)] space-y-3">
                 <div className="flex items-center justify-between gap-2">

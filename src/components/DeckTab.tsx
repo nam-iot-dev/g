@@ -76,7 +76,9 @@ import {
   resolveCardWordbookId,
 } from '../utils/wordbookLogic';
 import { CardDetailView } from './CardDetailView';
+import { CartoonStickerStage } from './CartoonStickerStage';
 import { DexSilhouetteIcon } from './DexSilhouetteIcon';
+import { SavedCardArtwork } from './SavedCardArtwork';
 import { WordStoreModal } from './WordStoreModal';
 
 const PAGE_SIZE = 12;
@@ -132,24 +134,13 @@ function DexGridCard({
         className="w-full text-left flex-1 flex flex-col cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2563EB]"
       >
         <div className="relative w-full aspect-[16/10] bg-[#F1F5F9] dark:bg-[#0F172A] overflow-hidden border-b border-[var(--border-hairline)]">
-          {!imgError && card.imageUrl ? (
-            <img
-              src={card.imageUrl}
-              alt={card.word}
-              referrerPolicy="no-referrer"
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full px-4 flex flex-col items-center justify-center text-center bg-gradient-to-br from-[#F8FAFC] to-[#E2E8F0] dark:from-[#0F172A] dark:to-[#1E293B]">
-              <span className="font-display-serif text-[28px] font-bold text-[#2563EB] dark:text-[#60A5FA] tracking-tight truncate max-w-full">
-                {card.word}
-              </span>
-              <span className="text-[13px] font-mono text-[#64748B] dark:text-[#94A3B8]">
-                {card.phonetic || getWordIpa(card.word)}
-              </span>
-            </div>
-          )}
+          <SavedCardArtwork
+            word={card.word}
+            meaningVi={card.meaningVi}
+            originalPhotoUrl={!imgError ? card.imageUrl : null}
+            size="grid"
+            onOriginalError={() => setImgError(true)}
+          />
         </div>
 
         <div className="p-3.5 space-y-1.5 flex-1">
@@ -295,19 +286,13 @@ function SwipeableDeckRow({
           className="flex-1 min-w-0 min-h-[76px] p-3 pr-1 flex items-center gap-3 text-left hover:bg-[#F8FAFC] dark:hover:bg-[#1E293B]/70 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#2563EB]"
         >
           <div className="w-14 h-14 rounded-xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] shrink-0">
-            {!imgError && card.imageUrl ? (
-              <img
-                src={card.imageUrl}
-                alt={card.word}
-                referrerPolicy="no-referrer"
-                onError={() => setImgError(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center font-display-serif text-[17px] font-bold text-[#2563EB] dark:text-[#60A5FA] uppercase">
-                {card.word.slice(0, 2)}
-              </div>
-            )}
+            <SavedCardArtwork
+              word={card.word}
+              meaningVi={card.meaningVi}
+              originalPhotoUrl={!imgError ? card.imageUrl : null}
+              size="thumb"
+              onOriginalError={() => setImgError(true)}
+            />
           </div>
 
           <div className="flex-1 min-w-0 space-y-0.5">
@@ -514,6 +499,7 @@ export function DeckTab({
     });
   }, [unifiedDex.entries, dexDiscoveryFilter, habitatFilter, searchQuery]);
 
+  const [dexImageViewMode, setDexImageViewMode] = useState<'cartoon' | 'original'>('cartoon');
   const activeDexEntry: DexUnifiedEntry | null = useMemo(() => {
     const direct = unifiedDex.entries.find((e) => e.key === activeDexKey);
     if (direct) return direct;
@@ -536,6 +522,7 @@ export function DeckTab({
     setDrillStatus('idle');
     setDrillShowHint(false);
     setDexDossierError(null);
+    setDexImageViewMode('cartoon');
     if (activeDexEntry) {
       setDexDossier(loadDexDossierFromCache(activeDexEntry.word));
     } else {
@@ -2079,26 +2066,24 @@ export function DeckTab({
                   </div>
                 ) : activeDexEntry.discovered && activeDexEntry.card ? (
                   <>
-                    <div className="relative aspect-[16/9] max-h-[210px] w-full rounded-xl overflow-hidden bg-[#F1F5F9] dark:bg-[#090D16] border border-[var(--border-hairline)]">
-                      {activeDexEntry.card.imageUrl && !brokenImageIds[activeDexEntry.card.id] ? (
-                        <img
-                          src={activeDexEntry.card.imageUrl}
-                          alt={activeDexEntry.word}
-                          referrerPolicy="no-referrer"
-                          onError={() =>
-                            setBrokenImageIds((prev) => ({ ...prev, [activeDexEntry.card!.id]: true }))
-                          }
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-4 bg-gradient-to-br from-[#EFF6FF] to-[#DBEAFE] dark:from-[#0F172A] dark:to-[#1E293B]">
-                          <DexSilhouetteIcon slug={activeDexEntry.iconSlug} discovered className="w-14 h-14" />
-                          <span className="font-display-serif text-[26px] font-bold text-[#0F172A] dark:text-[#F1F5F9]">
-                            {activeDexEntry.word}
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                    <CartoonStickerStage
+                      word={activeDexEntry.word}
+                      meaningVi={activeDexEntry.card.meaningVi}
+                      objectPhotoUrl={
+                        activeDexEntry.card.imageUrl && !brokenImageIds[activeDexEntry.card.id]
+                          ? activeDexEntry.card.imageUrl
+                          : null
+                      }
+                      originalPhotoUrl={
+                        activeDexEntry.card.imageUrl && !brokenImageIds[activeDexEntry.card.id]
+                          ? activeDexEntry.card.imageUrl
+                          : null
+                      }
+                      viewMode={dexImageViewMode}
+                      onChangeViewMode={setDexImageViewMode}
+                      aspectClass="aspect-[16/10] max-h-[250px]"
+                      originalPipLabel="Ảnh gốc"
+                    />
 
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
@@ -2644,15 +2629,15 @@ export function DeckTab({
                       </div>
 
                       <div className="w-full aspect-[4/3] rounded-lg overflow-hidden bg-[#F1F5F9] dark:bg-[#111827] flex items-center justify-center">
-                        {hasValidImg && entry.card ? (
-                          <img
-                            src={entry.card.imageUrl}
-                            alt={entry.word}
-                            referrerPolicy="no-referrer"
-                            onError={() =>
+                        {entry.discovered && entry.card ? (
+                          <SavedCardArtwork
+                            word={entry.word}
+                            meaningVi={entry.card.meaningVi}
+                            originalPhotoUrl={hasValidImg ? entry.card.imageUrl : null}
+                            size="tile"
+                            onOriginalError={() =>
                               setBrokenImageIds((prev) => ({ ...prev, [entry.card!.id]: true }))
                             }
-                            className="w-full h-full object-cover"
                           />
                         ) : (
                           <DexSilhouetteIcon

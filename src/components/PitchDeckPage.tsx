@@ -220,7 +220,7 @@ function SlideCanvas({
                 </div>
                 <div>
                   <p className={`text-[11px] font-semibold uppercase tracking-[0.06em] ${accentText}`}>
-                    Slide 05 – 07
+                    Slide 05 – 08
                   </p>
                   <p className={`mt-0.5 text-[14px] font-semibold ${headingText}`}>{speakerB}</p>
                   <p className={`text-[12px] ${mutedText}`}>Khác biệt, kinh doanh & chốt</p>
@@ -579,24 +579,24 @@ function SlideCanvas({
             </div>
 
             <div className="grid gap-5 lg:grid-cols-12 lg:items-stretch">
-              {/* Left: Software -> Hardware + 2 real images */}
+              {/* Left: 2 clear stages + 2 real product visuals */}
               <div className="flex flex-col justify-between gap-4 lg:col-span-6">
                 <div className={`divide-y rounded-2xl border ${hairline} ${divideLine} ${softSurface} px-5`}>
                   {[
                     {
                       step: '01',
-                      label: 'Hiện tại · Phần mềm MVP',
-                      desc: 'Chạy trên điện thoại & máy tính (PWA) để kiểm chứng hành vi học thật với chi phí thấp.',
+                      label: 'Hiện tại · Ứng dụng web chạy thật',
+                      desc: 'Dùng ngay trên điện thoại & máy tính: Camera AI + linh vật Lumi + đổi đồ vật thành hình hoạt họa (ảnh gốc ở góc nhỏ), Hualo Video song ngữ có IPA và ôn tập ngắt quãng.',
                     },
                     {
                       step: '02',
-                      label: 'Tiếp theo · Mô phỏng & chốt BOM',
-                      desc: 'Chọn linh kiện camera, loa, màn hình và kiểm thử mô phỏng trước khi đặt gia công PCB.',
+                      label: 'Tiếp theo · Cho người dùng thử thật',
+                      desc: 'Mời 10–20 học sinh, phụ huynh và giáo viên dùng thử để đo độ hứng thú và chi phí AI thực tế trước khi làm thiết bị riêng.',
                     },
                     {
                       step: '03',
-                      label: 'Mở rộng · Thiết bị học tập riêng',
-                      desc: 'Camera cầm tay không mạng xã hội, giúp phụ huynh yên tâm cho con học tiếng Anh.',
+                      label: 'Dài hạn · Thiết bị cầm tay không xao nhãng',
+                      desc: 'Camera học tập nhỏ gọn không có mạng xã hội hay game, giúp phụ huynh yên tâm cho con tự học tiếng Anh.',
                     },
                   ].map((stage) => (
                     <div key={stage.step} className="flex gap-3.5 py-3.5">
@@ -631,26 +631,26 @@ function SlideCanvas({
                 </div>
               </div>
 
-              {/* Right: Business Model & AI Cost Control */}
+              {/* Right: Plain-language Customer, Pricing & Cost Control */}
               <div className={`flex flex-col justify-between divide-y rounded-2xl p-5 sm:p-6 lg:col-span-6 ${cardSurface} ${divideLine}`}>
                 {[
                   {
-                    label: 'Khách hàng ưu tiên số 1',
+                    label: 'Ai là người trả tiền?',
                     value: custom.targetCustomer,
                   },
                   {
-                    label: 'Giai đoạn 1 · Freemium / SaaS',
+                    label: 'Giá bán dự kiến',
                     value: custom.pricingNote,
                   },
                   {
-                    label: 'Giai đoạn 2 · Hardware + SaaS / B2B',
+                    label: 'Chi phí vận hành hiện tại',
                     value:
-                      'Bán thiết bị cầm tay một lần kèm gói nội dung định kỳ; thử nghiệm hợp tác trung tâm Anh ngữ khi sản phẩm ổn định.',
+                      'Chưa tốn chi phí sản xuất phần cứng vì đang chạy bản web. Chi phí chính là gọi AI (nhận diện ảnh, đọc giọng nói) và lưu trữ đám mây — sẽ đo chính xác khi có người dùng thử thật.',
                   },
                   {
-                    label: 'Kiểm soát chi phí API AI',
+                    label: 'Cách tránh lỗ phí AI',
                     value:
-                      'Giới hạn lượt quét miễn phí mỗi ngày, ưu tiên dùng lại bộ từ điển đã lưu trước khi gọi AI để tránh lỗ.',
+                      'Giới hạn số lượt quét miễn phí mỗi ngày và dùng lại bộ từ điển đã lưu sẵn trước khi gọi AI mới.',
                   },
                 ].map((block) => (
                   <div key={block.label} className="py-3 first:pt-0 last:pb-0">
@@ -665,58 +665,91 @@ function SlideCanvas({
           </div>
         )}
 
-        {/* 07 · PLAN & CLOSE (Tôi) */}
+        {/* 07 · REAL TEST RESULTS & 6-MONTH PLAN (Tôi) */}
         {slide.id === 'plan_close' && (
-          <div className="grid items-center gap-7 lg:grid-cols-12 lg:gap-9">
-            <div className="space-y-5 lg:col-span-7">
+          <div className="grid items-center gap-6 lg:grid-cols-12 lg:gap-8">
+            <div className="space-y-4 lg:col-span-8">
               <div className="space-y-1.5">
                 <h2
-                  className={`font-display-serif text-[26px] font-bold leading-[1.15] sm:text-[34px] ${headingText}`}
+                  className={`font-display-serif text-[25px] font-bold leading-[1.15] sm:text-[32px] ${headingText}`}
                 >
                   {titleText}
                 </h2>
-                <p className={`text-[14.5px] ${mutedText}`}>{subtitleText}</p>
+                <p className={`text-[14px] ${mutedText}`}>{subtitleText}</p>
               </div>
 
-              <div className={`divide-y ${divideLine}`}>
+              {/* Real measured test results strip (27/12/2026) */}
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {[
+                  { num: '118/118', label: 'Kiểm thử tự động đạt', sub: '0 lỗi · ~5,9s' },
+                  { num: '5/5', label: 'Ảnh 1 vật đúng', sub: '1,6–2,9 giây' },
+                  { num: '5/5', label: 'Ảnh cảnh đủ 4 vật', sub: '2,6–3,4 giây' },
+                  { num: '3,2s', label: 'OCR trang sách', sub: '1 ca biểu đồ chậm*' },
+                ].map((m) => (
+                  <div
+                    key={m.label}
+                    className={`rounded-xl border px-3 py-2.5 ${hairline} ${softSurface}`}
+                  >
+                    <p className={`font-mono text-[19px] font-bold tabular-nums leading-tight ${accentText}`}>
+                      {m.num}
+                    </p>
+                    <p className={`mt-1 text-[12px] font-semibold leading-snug ${headingText}`}>
+                      {m.label}
+                    </p>
+                    <p className={`mt-0.5 text-[11px] leading-snug ${mutedText}`}>{m.sub}</p>
+                  </div>
+                ))}
+              </div>
+              <p className={`text-[11.5px] leading-relaxed ${mutedText}`}>
+                *Đo thật ngày 27/12/2026 trên bộ ảnh mẫu nội bộ: ảnh biểu đồ ít chữ phản hồi chậm (143,8s) → đã đưa vào mục ưu tiên sửa ngay. Chưa tính ảnh chụp thực địa bằng điện thoại.
+              </p>
+
+              {/* 6-month plan */}
+              <div className={`divide-y border-t ${hairline} ${divideLine}`}>
                 {[
                   {
                     time: 'Tháng 1 – 2',
-                    desc: 'Thử nghiệm người dùng thật, đo tỷ lệ quay lại học và chỉnh tiếp trải nghiệm Camera AI.',
+                    desc: 'Sửa lỗi OCR chậm, cho 10–20 học sinh & giáo viên dùng thử thật và đo tỷ lệ quay lại học.',
                   },
                   {
                     time: 'Tháng 3 – 4',
-                    desc: 'Chốt định giá SaaS & mô phỏng cấu hình linh kiện (BOM) trước khi đặt mạch PCB.',
+                    desc: 'Đo chi phí AI thật trên từng người dùng và khảo sát mức giá trung tâm/phụ huynh sẵn sàng trả.',
                   },
                   {
                     time: 'Tháng 5 – 6',
-                    desc: 'Hoàn thiện prototype phần cứng đầu tiên & chạy thử nhóm nhỏ hoặc lớp học đối tác.',
+                    desc: 'Thiết kế mẫu camera cầm tay đầu tiên & chạy thử tại 1–2 lớp học nhỏ.',
                   },
                 ].map((item) => (
-                  <div key={item.time} className="grid grid-cols-1 gap-1 py-3.5 sm:grid-cols-[120px_1fr] sm:gap-4">
-                    <span className={`font-mono text-[13px] font-semibold tabular-nums ${accentText}`}>
+                  <div key={item.time} className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[112px_1fr] sm:gap-4">
+                    <span className={`font-mono text-[12.5px] font-semibold tabular-nums ${accentText}`}>
                       {item.time}
                     </span>
-                    <p className={`text-[14px] leading-[1.5] ${bodyText}`}>{item.desc}</p>
+                    <p className={`text-[13.5px] leading-[1.45] ${bodyText}`}>{item.desc}</p>
                   </div>
                 ))}
               </div>
 
-              <div className={`space-y-2 border-t pt-4 ${hairline}`}>
-                <p className={`text-[13.5px] font-semibold ${headingText}`}>
-                  Mong muốn từ mentor: Tư vấn EdTech, thiết kế phần cứng IoT / PCB & kiểm chứng định giá.
-                </p>
-                <p className={`text-[13px] ${mutedText}`}>
-                  {custom.teamName} · {custom.membersLine}
+              <div className={`flex flex-wrap items-center justify-between gap-2 border-t pt-3 ${hairline}`}>
+                <p className={`text-[12.5px] ${mutedText}`}>
+                  <strong className={headingText}>{custom.teamName}</strong> · Mong muốn góp ý từ thầy cô & mentor về kiểm chứng thị trường, EdTech và thiết bị cầm tay.
                 </p>
               </div>
+            </div>
 
+            <div className="flex flex-col gap-3 lg:col-span-4">
+              <div className={`overflow-hidden rounded-[18px] border ${hairline}`}>
+                <img
+                  src={PITCH_ASSETS.hualolendDeskBrand}
+                  alt={`Không gian học tập ${brand}`}
+                  className="aspect-[4/4.2] w-full object-cover"
+                />
+              </div>
               {!isPrint && (
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => onNavigate('camera')}
-                    className="duo-btn-blue inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13.5px] font-semibold"
+                    className="duo-btn-blue inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-[13px] font-semibold"
                   >
                     Mở ứng dụng
                     <ArrowUpRight className="h-4 w-4" />
@@ -724,22 +757,149 @@ function SlideCanvas({
                   <button
                     type="button"
                     onClick={onCopyDemoLink}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-900/12 px-4 py-2 text-[13.5px] font-medium text-slate-700 transition hover:border-[#2563EB]/40 hover:text-[#2563EB] dark:border-white/12 dark:text-slate-200 dark:hover:border-[#60A5FA]/50"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-900/12 px-3 py-2 text-[13px] font-medium text-slate-700 transition hover:border-[#2563EB]/40 hover:text-[#2563EB] dark:border-white/12 dark:text-slate-200 dark:hover:border-[#60A5FA]/50"
                   >
                     {copiedLink ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
-                    {copiedLink ? 'Đã chép link demo' : 'Chép link demo'}
+                    {copiedLink ? 'Đã chép' : 'Link demo'}
                   </button>
                 </div>
               )}
             </div>
+          </div>
+        )}
 
-            <div className="lg:col-span-5">
-              <div className={`overflow-hidden rounded-[18px] border ${hairline}`}>
-                <img
-                  src={PITCH_ASSETS.hualolendDeskBrand}
-                  alt={`Không gian học tập ${brand}`}
-                  className="aspect-[4/4.3] w-full object-cover"
-                />
+        {/* 08 · MASTER ONE-SLIDE SUMMARY (dùng riêng 1 slide duy nhất để thuyết trình toàn bộ dự án) */}
+        {slide.id === 'one_pager' && (
+          <div className="flex h-full flex-col justify-between gap-4">
+            {/* Top hero banner */}
+            <div className="grid items-center gap-4 lg:grid-cols-12">
+              <div className="space-y-1.5 lg:col-span-9">
+                <p className={`text-[11.5px] font-semibold uppercase tracking-[0.07em] ${accentText}`}>
+                  Tóm tắt toàn dự án trong 1 slide duy nhất
+                </p>
+                <h2
+                  className={`font-display-serif text-[26px] font-bold leading-[1.12] sm:text-[34px] ${headingText}`}
+                >
+                  {brand} — Chụp thế giới quanh bạn, học tiếng Anh bằng hoạt họa
+                </h2>
+                <p className={`text-[13.5px] leading-[1.45] sm:text-[14.5px] ${mutedText}`}>
+                  Khép kín 3 bước: <strong className={headingText}>Chụp đồ vật thật</strong> → <strong className={headingText}>Đổi sang hình hoạt họa dễ nhớ &amp; luyện đọc</strong> → <strong className={headingText}>Ôn cùng video song ngữ &amp; lịch lặp lại ngắt quãng</strong>.
+                </p>
+              </div>
+              <div className="hidden lg:col-span-3 lg:block">
+                <div className={`overflow-hidden rounded-2xl border ${hairline}`}>
+                  <img
+                    src={PITCH_ASSETS.hualolendCameraScan}
+                    alt={`Camera học từ vựng ${brand}`}
+                    className="aspect-[16/10] w-full object-cover"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 4 balanced pillars */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {/* 1. Problem & Difference */}
+              <div className={`flex flex-col justify-between rounded-2xl border p-4 ${hairline} ${softSurface}`}>
+                <div className="space-y-2">
+                  <p className={`font-mono text-[11px] font-semibold uppercase tracking-[0.05em] ${accentText}`}>
+                    01 · Vấn đề &amp; Khác biệt
+                  </p>
+                  <p className={`text-[13px] leading-[1.48] ${bodyText}`}>
+                    Học sinh học thuộc nhiều từ nhưng gặp đồ vật thật vẫn quên; cầm điện thoại học lại dễ sa vào game và mạng xã hội.
+                  </p>
+                  <p className={`border-t pt-2 text-[12.5px] font-semibold leading-[1.42] ${hairline} ${headingText}`}>
+                    Khác app dịch chỉ tra 1 giây: {brand} biến vật thật thành cả bài học nhớ lâu.
+                  </p>
+                </div>
+              </div>
+
+              {/* 2. Product running today */}
+              <div className={`flex flex-col justify-between rounded-2xl border p-4 ${hairline} ${softSurface}`}>
+                <div className="space-y-2">
+                  <p className={`font-mono text-[11px] font-semibold uppercase tracking-[0.05em] ${accentText}`}>
+                    02 · Sản phẩm đã chạy
+                  </p>
+                  <ul className={`space-y-1.5 text-[12.5px] leading-[1.4] ${bodyText}`}>
+                    <li><strong className={headingText}>Camera AI + Lumi:</strong> khung lớn, linh vật chuyển động tương tác ngay trong khung hình.</li>
+                    <li><strong className={headingText}>Ảnh hoạt họa nền màu:</strong> thay ảnh thật để kích thích trí nhớ, vẫn giữ <em>Ảnh gốc</em> ở góc nhỏ để mở lại.</li>
+                    <li><strong className={headingText}>Hualo Video song ngữ:</strong> phiên âm IPA ngay giữa câu đang phát + lặp câu &amp; ôn tập FSRS.</li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* 3. Real test evidence */}
+              <div className={`flex flex-col justify-between rounded-2xl border p-4 ${hairline} ${softSurface}`}>
+                <div className="space-y-2">
+                  <p className={`font-mono text-[11px] font-semibold uppercase tracking-[0.05em] ${accentText}`}>
+                    03 · Số đo thật (27/12)
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { k: '118/118', v: 'Test tự động' },
+                      { k: '5/5', v: '1 vật (1,6–2,9s)' },
+                      { k: '5/5', v: 'Cảnh đủ 4 vật' },
+                      { k: '3,2s', v: 'OCR trang sách' },
+                    ].map((s) => (
+                      <div key={s.v} className={`rounded-lg px-2 py-1.5 ${cardSurface}`}>
+                        <p className={`font-mono text-[14px] font-bold tabular-nums leading-none ${accentText}`}>
+                          {s.k}
+                        </p>
+                        <p className={`mt-0.5 text-[10.5px] leading-tight ${mutedText}`}>{s.v}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className={`text-[11px] leading-snug ${mutedText}`}>
+                    *Đã phát hiện 1 ca OCR biểu đồ chậm (143,8s) → ưu tiên sửa ngay. Chưa khảo sát ngoài đời.
+                  </p>
+                </div>
+              </div>
+
+              {/* 4. Customers & Next steps */}
+              <div className={`flex flex-col justify-between rounded-2xl border p-4 ${hairline} ${softSurface}`}>
+                <div className="space-y-2">
+                  <p className={`font-mono text-[11px] font-semibold uppercase tracking-[0.05em] ${accentText}`}>
+                    04 · Khách hàng &amp; Kế hoạch
+                  </p>
+                  <p className={`text-[12.5px] leading-[1.42] ${bodyText}`}>
+                    <strong className={headingText}>Trả tiền đầu tiên:</strong> trung tâm Anh ngữ → mở rộng phụ huynh &amp; người học cá nhân → thiết bị cầm tay ít xao nhãng.
+                  </p>
+                  <ol className={`space-y-1 border-t pt-2 text-[12px] leading-[1.38] ${hairline} ${bodyText}`}>
+                    <li><strong>1.</strong> Cho 10–20 học sinh/giáo viên thử &amp; sửa lỗi OCR chậm.</li>
+                    <li><strong>2.</strong> Đo chi phí AI thật &amp; chốt giá sau khi khảo sát.</li>
+                    <li><strong>3.</strong> Thiết kế mẫu cầm tay &amp; thử tại lớp học nhỏ.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom takeaway strip */}
+            <div className={`flex flex-wrap items-center justify-between gap-3 border-t pt-3 ${hairline}`}>
+              <p className={`text-[12.5px] font-medium ${headingText}`}>
+                “Dịch là để hiểu 1 giây — <span className={accentText}>học qua hình hoạt họa &amp; ngữ cảnh thật</span> mới là để nhớ lâu.”
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`text-[12px] ${mutedText}`}>{custom.teamName}</span>
+                {!isPrint && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('camera')}
+                      className="duo-btn-blue inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-[12px] font-semibold"
+                    >
+                      Mở Camera demo
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onCopyDemoLink}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-900/12 px-2.5 py-1.5 text-[12px] font-medium text-slate-700 transition hover:border-[#2563EB]/40 hover:text-[#2563EB] dark:border-white/12 dark:text-slate-200"
+                    >
+                      {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedLink ? 'Đã chép' : 'Chép link'}
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -1238,7 +1398,7 @@ export function PitchDeckPage({
                   {custom.brandName}
                 </p>
                 <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                  {mode === 'fast7' ? 'Bản 4:30 · 7 slide' : 'Bản đầy đủ · 9 slide'}
+                  {mode === 'fast7' ? 'Bản chính · 8 slide' : 'Bản đầy đủ · 10 slide'}
                 </p>
               </div>
             </div>
@@ -1306,6 +1466,19 @@ export function PitchDeckPage({
 
             {/* Right: Tools + Export PPTX */}
             <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => jumpToSlideId('one_pager')}
+                title="Mở ngay Slide 08 tổng kết duy nhất"
+                className={`inline-flex h-9 items-center gap-1 rounded-xl border px-2.5 text-[12.5px] font-semibold transition cursor-pointer ${
+                  currentSlide.id === 'one_pager'
+                    ? 'border-[#2563EB] bg-[#2563EB] text-white'
+                    : 'border-slate-900/10 bg-white/80 text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] dark:border-white/10 dark:bg-[#11192b] dark:text-slate-200'
+                }`}
+              >
+                <span>Slide tổng</span>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setShowNotes((prev) => !prev)}
@@ -1480,7 +1653,7 @@ export function PitchDeckPage({
               </span>
               <span className="text-slate-300 dark:text-slate-700">|</span>
               <span className="text-slate-600 dark:text-slate-400">
-                <strong className="text-[#2563EB] dark:text-[#60A5FA]">5–7</strong> {custom.speakerBName}
+                <strong className="text-[#2563EB] dark:text-[#60A5FA]">5–8</strong> {custom.speakerBName}
               </span>
               <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
                 {formatDeckTimer(cumulativeSec)} / {formatDeckTimer(totalSec)}
@@ -1620,7 +1793,7 @@ export function PitchDeckPage({
 
               <div className="mt-5">
                 <p className="mb-3 text-[11.5px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-slate-400">
-                  7 slide trình bày chính · 04:30
+                  8 slide trình bày chính (có Slide 08 tổng kết duy nhất)
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {mainSlides.map((s) => {
@@ -1742,8 +1915,8 @@ export function PitchDeckPage({
                   <label className="mb-1.5 block font-semibold">Chế độ trình bày</label>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { id: 'fast7' as PitchMode, label: '4:30 (7 slide chính)' },
-                      { id: 'full' as PitchMode, label: 'Đầy đủ (7 + 2 phụ lục)' },
+                      { id: 'fast7' as PitchMode, label: 'Bản chính (8 slide gồm 1-slide tổng)' },
+                      { id: 'full' as PitchMode, label: 'Đầy đủ (8 + 2 phụ lục)' },
                     ].map((opt) => (
                       <button
                         key={opt.id}
@@ -1795,7 +1968,7 @@ export function PitchDeckPage({
                     />
                   </label>
                   <label className="block">
-                    <span className="mb-1 block font-semibold">Người nói slide 5–7</span>
+                    <span className="mb-1 block font-semibold">Người nói slide 5–8</span>
                     <input
                       type="text"
                       value={custom.speakerBName}

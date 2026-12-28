@@ -10,6 +10,60 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'sanitize-dev-pwa-sw',
+        apply: 'serve',
+        enforce: 'pre',
+        resolveId(id) {
+          if (id === '/@vite-plugin-pwa/pwa-entry-point-loaded') {
+            return '\0/@vite-plugin-pwa/pwa-entry-point-loaded';
+          }
+          return undefined;
+        },
+        load(id) {
+          if (id === '\0/@vite-plugin-pwa/pwa-entry-point-loaded') {
+            return 'export default function registerDevSW() {}\n';
+          }
+          return undefined;
+        },
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            if (urlPath === '/@vite-plugin-pwa/pwa-entry-point-loaded') {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-store');
+              res.end('export default function registerDevSW() {}\n');
+              return;
+            }
+            if (urlPath === '/dev-sw.js' || urlPath === '/registerSW.js') {
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+              res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+              if (urlPath === '/registerSW.js') {
+                res.end('// dev service worker disabled\n');
+                return;
+              }
+              res.end(
+                [
+                  "self.addEventListener('install', () => { self.skipWaiting(); });",
+                  "self.addEventListener('activate', (event) => {",
+                  '  event.waitUntil((async () => {',
+                  '    try {',
+                  '      const keys = await caches.keys();',
+                  '      await Promise.all(keys.map((k) => caches.delete(k)));',
+                  '    } catch {}',
+                  '    try { await self.registration.unregister(); } catch {}',
+                  '  })());',
+                  '});',
+                ].join('\n'),
+              );
+              return;
+            }
+            next();
+          });
+        },
+      },
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png'],

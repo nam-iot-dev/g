@@ -177,7 +177,7 @@ export async function exportPitchDeckToPptx(
   ]);
 
   const byId = new Map(PITCH_SLIDES.map((s) => [s.id, s]));
-  const totalLabel = includeBackup ? '09' : '07';
+  const totalLabel = includeBackup ? '10' : '08';
 
   // --- SLIDE 01: COVER (Bạn cùng đội) ---
   {
@@ -603,7 +603,7 @@ export async function exportPitchDeckToPptx(
     addNotes(s, meta, custom);
   }
 
-  // --- SLIDE 06: LỘ TRÌNH & KINH DOANH (Tôi) ---
+  // --- SLIDE 06: KHÁCH HÀNG & HƯỚNG ĐI (Tôi) ---
   {
     const meta = byId.get('roadmap_biz')!;
     const s = pptx.addSlide();
@@ -621,12 +621,11 @@ export async function exportPitchDeckToPptx(
       w: 11.8,
       h: 0.7,
       fontFace: FONT,
-      fontSize: 29,
+      fontSize: 28,
       bold: true,
       color: COLORS.ink,
     });
-    // Left column: Software -> Hardware roadmap + 2 photos
-    s.addText('Lộ trình sản phẩm (Software trước, Hardware sau)', {
+    s.addText('Lộ trình phát triển (Phần mềm trước, thiết bị sau)', {
       x: 0.65,
       y: 1.9,
       w: 5.8,
@@ -637,18 +636,18 @@ export async function exportPitchDeckToPptx(
       color: COLORS.blue,
     });
     const stages = [
-      '1. Hiện tại: MVP web/PWA kiểm chứng nhu cầu với chi phí thấp.',
-      '2. Tiếp theo: Mô phỏng & chốt danh sách linh kiện (BOM) trước khi làm PCB.',
-      '3. Mở rộng: Thiết bị camera học tập cầm tay không mạng xã hội.',
+      '1. Hiện tại: Web chạy trên điện thoại & máy tính (Camera AI + Lumi + Hoạt họa + Hualo Video).',
+      '2. Tiếp theo: Cho 10–20 học sinh & giáo viên dùng thử thật để đo độ hứng thú và phí AI.',
+      '3. Dài hạn: Thiết bị camera cầm tay không mạng xã hội để phụ huynh yên tâm.',
     ];
     stages.forEach((line, i) => {
       s.addText(line, {
         x: 0.65,
-        y: 2.38 + i * 0.62,
+        y: 2.38 + i * 0.64,
         w: 5.8,
-        h: 0.56,
+        h: 0.58,
         fontFace: FONT,
-        fontSize: 13,
+        fontSize: 12.5,
         color: COLORS.body,
       });
     });
@@ -658,7 +657,6 @@ export async function exportPitchDeckToPptx(
     if (pocketImg) {
       s.addImage({ data: pocketImg, x: 3.6, y: 4.35, w: 2.75, h: 2.1, rounding: true });
     }
-    // Right column: Business Model
     s.addShape('rect', {
       x: 6.75,
       y: 1.9,
@@ -668,13 +666,13 @@ export async function exportPitchDeckToPptx(
       line: { color: COLORS.border, width: 1 },
     });
     const bizBlocks = [
-      ['Khách hàng ưu tiên số 1', custom.targetCustomer],
-      ['Giai đoạn 1 · Freemium / SaaS', custom.pricingNote],
-      ['Giai đoạn 2 · Hardware + SaaS / B2B', 'Bán thiết bị cầm tay một lần kèm gói nội dung định kỳ; hợp tác trung tâm Anh ngữ khi sản phẩm ổn định.'],
-      ['Kiểm soát chi phí API AI', 'Giới hạn lượt quét ở gói miễn phí, ưu tiên dữ liệu từ điển đã lưu trước khi gọi AI.'],
+      ['Ai là người trả tiền?', custom.targetCustomer],
+      ['Giá bán dự kiến', custom.pricingNote],
+      ['Chi phí vận hành hiện tại', 'Chưa tốn chi phí sản xuất phần cứng. Chi phí chính là gọi AI và lưu trữ đám mây — sẽ đo lại khi có người dùng thử thật.'],
+      ['Cách tránh lỗ phí AI', 'Giới hạn lượt quét miễn phí mỗi ngày và dùng lại bộ từ điển đã lưu trước khi gọi AI mới.'],
     ];
     bizBlocks.forEach(([h, b], i) => {
-      const by = 2.15 + i * 1.04;
+      const by = 2.12 + i * 1.05;
       s.addText(h, {
         x: 7.05,
         y: by,
@@ -691,14 +689,14 @@ export async function exportPitchDeckToPptx(
         w: 5.35,
         h: 0.65,
         fontFace: FONT,
-        fontSize: 12,
+        fontSize: 11.8,
         color: COLORS.body,
       });
     });
     addNotes(s, meta, custom);
   }
 
-  // --- SLIDE 07: KẾ HOẠCH & KẾT THÚC (Tôi) ---
+  // --- SLIDE 07: KẾT QUẢ ĐO THẬT & KẾ HOẠCH (Tôi) ---
   {
     const meta = byId.get('plan_close')!;
     const s = pptx.addSlide();
@@ -712,69 +710,93 @@ export async function exportPitchDeckToPptx(
     );
     s.addText(meta.title, {
       x: 0.65,
-      y: 1.08,
-      w: 7.2,
+      y: 1.05,
+      w: 7.35,
       h: 0.85,
       fontFace: FONT,
-      fontSize: 30,
+      fontSize: 27,
       bold: true,
       color: COLORS.ink,
     });
+    const metrics = [
+      ['118/118', 'Test tự động đạt'],
+      ['5/5', '1 vật (1,6–2,9s)'],
+      ['5/5', 'Cảnh đủ 4 vật'],
+      ['3,2s', 'OCR trang sách*'],
+    ];
+    metrics.forEach(([num, lbl], i) => {
+      const mx = 0.65 + i * 1.84;
+      s.addShape('rect', {
+        x: mx,
+        y: 2.02,
+        w: 1.72,
+        h: 0.96,
+        fill: { color: COLORS.bgLight },
+        line: { color: COLORS.border, width: 1 },
+      });
+      s.addText(num, {
+        x: mx + 0.1,
+        y: 2.15,
+        w: 1.52,
+        h: 0.38,
+        fontFace: FONT,
+        fontSize: 18,
+        bold: true,
+        color: COLORS.blue,
+      });
+      s.addText(lbl, {
+        x: mx + 0.1,
+        y: 2.54,
+        w: 1.52,
+        h: 0.32,
+        fontFace: FONT,
+        fontSize: 10.5,
+        color: COLORS.body,
+      });
+    });
+    s.addText('*Đo ngày 27/12/2026 trên bộ ảnh mẫu nội bộ. Ghi nhận 1 ca ảnh biểu đồ ít chữ phản hồi chậm (143,8s) → ưu tiên sửa ngay.', {
+      x: 0.65,
+      y: 3.06,
+      w: 7.2,
+      h: 0.42,
+      fontFace: FONT,
+      fontSize: 10,
+      color: COLORS.muted,
+    });
     const plans = [
-      ['Tháng 1 – 2', 'Thử nghiệm người dùng thật, đo tỷ lệ quay lại học và chỉnh trải nghiệm Camera AI.'],
-      ['Tháng 3 – 4', 'Chốt định giá SaaS & mô phỏng cấu hình linh kiện trước khi đặt gia công PCB.'],
-      ['Tháng 5 – 6', 'Hoàn thiện prototype phần cứng đầu tiên & pilot nhóm nhỏ / lớp học đối tác.'],
+      ['Tháng 1 – 2', 'Sửa lỗi OCR chậm, cho 10–20 học sinh & giáo viên dùng thử thật và đo tỷ lệ quay lại học.'],
+      ['Tháng 3 – 4', 'Đo chi phí AI thật trên từng người dùng và khảo sát mức giá phù hợp.'],
+      ['Tháng 5 – 6', 'Thiết kế mẫu camera cầm tay đầu tiên & chạy thử tại 1–2 lớp học nhỏ.'],
     ];
     plans.forEach(([p, d], i) => {
-      const py = 2.25 + i * 0.96;
+      const py = 3.65 + i * 0.72;
       s.addText(p, {
         x: 0.65,
         y: py,
-        w: 1.65,
-        h: 0.4,
+        w: 1.55,
+        h: 0.36,
         fontFace: FONT,
-        fontSize: 13.5,
+        fontSize: 12.5,
         bold: true,
         color: COLORS.blue,
       });
       s.addText(d, {
-        x: 2.35,
+        x: 2.25,
         y: py,
-        w: 5.5,
-        h: 0.72,
+        w: 5.55,
+        h: 0.62,
         fontFace: FONT,
-        fontSize: 13.5,
+        fontSize: 12.5,
         color: COLORS.body,
       });
     });
-    s.addShape('rect', {
-      x: 0.65,
-      y: 5.2,
-      w: 7.1,
-      h: 0.015,
-      fill: { color: COLORS.border },
-      line: { color: COLORS.border, width: 0 },
-    });
-    s.addText(
-      `Mong muốn từ mentor: Tư vấn EdTech, thiết kế phần cứng IoT / PCB & kiểm chứng định giá.`,
-      {
-        x: 0.65,
-        y: 5.38,
-        w: 7.1,
-        h: 0.42,
-        fontFace: FONT,
-        fontSize: 12.5,
-        bold: true,
-        color: COLORS.ink,
-      },
-    );
     s.addText(`${custom.teamName}  ·  ${custom.membersLine}`, {
       x: 0.65,
-      y: 5.88,
+      y: 5.98,
       w: 7.1,
-      h: 0.52,
+      h: 0.45,
       fontFace: FONT,
-      fontSize: 11.5,
+      fontSize: 11,
       color: COLORS.muted,
     });
     if (brandImg) {
@@ -790,12 +812,114 @@ export async function exportPitchDeckToPptx(
     addNotes(s, meta, custom);
   }
 
+  // --- SLIDE 08: SLIDE TỔNG KẾT DUY NHẤT (1-SLIDE PITCH) ---
+  {
+    const meta = byId.get('one_pager')!;
+    const s = pptx.addSlide();
+    addSlideChrome(
+      s,
+      '08',
+      meta.sectionLabel,
+      resolveSpeakerLabel(meta.speakerRole, custom.speakerAName, custom.speakerBName),
+      brand,
+      `08 / ${totalLabel}`,
+    );
+    s.addText(`${brand} — Tất cả trong một trang trình bày`, {
+      x: 0.65,
+      y: 0.98,
+      w: 8.9,
+      h: 0.65,
+      fontFace: FONT,
+      fontSize: 28,
+      bold: true,
+      color: COLORS.ink,
+    });
+    s.addText('Chụp đồ vật thật → Đổi thành hình hoạt họa dễ nhớ (ảnh gốc ở góc nhỏ) → Học qua Hualo Video song ngữ & ôn tập lặp lại.', {
+      x: 0.65,
+      y: 1.62,
+      w: 8.8,
+      h: 0.5,
+      fontFace: FONT,
+      fontSize: 13.5,
+      color: COLORS.body,
+    });
+    if (scanImg) {
+      s.addImage({
+        data: scanImg,
+        x: 9.75,
+        y: 0.98,
+        w: 2.93,
+        h: 1.75,
+        rounding: true,
+      });
+    }
+    const cols = [
+      {
+        title: '01 · Vấn đề & Khác biệt',
+        body: 'Học từ nhưng gặp ngoài đời vẫn quên; cầm điện thoại học dễ xao nhãng.\n\nKhác app dịch chỉ tra 1 giây: biến đồ vật thật thành bài học khép kín nhớ lâu.',
+      },
+      {
+        title: '02 · Sản phẩm đã chạy',
+        body: '• Camera AI + Lumi sống trong khung.\n• Ảnh hoạt họa nền màu (giữ Ảnh gốc ở góc nhỏ để mở lại).\n• Hualo Video song ngữ + IPA.\n• Ôn tập FSRS & đồng bộ Cloud.',
+      },
+      {
+        title: '03 · Số đo thật (27/12/2026)',
+        body: '• 118/118 kiểm thử tự động đạt.\n• 5/5 ảnh 1 vật (1,6–2,9s).\n• 5/5 ảnh cảnh đủ 4 vật.\n• OCR sách 3,2s (1 ca biểu đồ chậm 143,8s → ưu tiên sửa).',
+      },
+      {
+        title: '04 · Khách hàng & Kế hoạch',
+        body: 'Đầu tiên: trung tâm Anh ngữ → phụ huynh & cá nhân → thiết bị cầm tay không xao nhãng.\n\n1. Thử 10–20 người thật.\n2. Đo phí AI & chốt giá.\n3. Thử lớp học nhỏ.',
+      },
+    ];
+    cols.forEach((c, i) => {
+      const cx = 0.65 + i * 3.06;
+      s.addShape('rect', {
+        x: cx,
+        y: 2.95,
+        w: 2.9,
+        h: 3.12,
+        fill: { color: COLORS.bgLight },
+        line: { color: COLORS.border, width: 1 },
+      });
+      s.addText(c.title, {
+        x: cx + 0.18,
+        y: 3.12,
+        w: 2.54,
+        h: 0.42,
+        fontFace: FONT,
+        fontSize: 12.5,
+        bold: true,
+        color: COLORS.blue,
+      });
+      s.addText(c.body, {
+        x: cx + 0.18,
+        y: 3.6,
+        w: 2.54,
+        h: 2.3,
+        fontFace: FONT,
+        fontSize: 11.2,
+        color: COLORS.body,
+      });
+    });
+    s.addText(`“Dịch là để hiểu 1 giây — học qua hình hoạt họa & ngữ cảnh thật mới là để nhớ lâu.”   ·   ${custom.teamName}`, {
+      x: 0.65,
+      y: 6.32,
+      w: 12.0,
+      h: 0.42,
+      fontFace: FONT,
+      fontSize: 12.5,
+      bold: true,
+      color: COLORS.ink,
+    });
+    addNotes(s, meta, custom);
+  }
+
   // --- OPTIONAL BACKUP SLIDES (P1 & P2) ---
   if (includeBackup) {
     {
       const meta = byId.get('mvp')!;
       const s = pptx.addSlide();
-      addSlideChrome(s, 'P1', meta.sectionLabel, 'Dự phòng phản biện', brand, `08 / ${totalLabel}`);
+      addSlideChrome(s, 'P1', meta.sectionLabel, 'Dự phòng phản biện', brand, `09 / ${totalLabel}`);
       s.addText(meta.title, {
         x: 0.65,
         y: 1.1,
@@ -854,7 +978,7 @@ export async function exportPitchDeckToPptx(
     {
       const meta = byId.get('qa')!;
       const s = pptx.addSlide();
-      addSlideChrome(s, 'P2', meta.sectionLabel, 'Dự phòng phản biện', brand, `09 / ${totalLabel}`);
+      addSlideChrome(s, 'P2', meta.sectionLabel, 'Dự phòng phản biện', brand, `10 / ${totalLabel}`);
       s.addText(meta.title, {
         x: 0.65,
         y: 1.0,

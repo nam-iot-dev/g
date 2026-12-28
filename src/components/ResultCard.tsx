@@ -32,7 +32,6 @@ export function ResultCard({
   onNoVoice,
   compactLayout = false,
 }: ResultCardProps) {
-  const [imgError, setImgError] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [draftWord, setDraftWord] = useState(card.word);
   const [draftMeaning, setDraftMeaning] = useState(card.meaningVi);
@@ -88,23 +87,16 @@ export function ResultCard({
       >
         <div className={compactLayout ? '' : 'md:col-span-5'}>
           <div
-            className={`w-full ${
+            className={`w-full overflow-hidden rounded-2xl bg-[#0B1220] border border-[var(--border-hairline)] shadow-xs ${
               compactLayout ? 'aspect-[4/3]' : 'aspect-square'
-            } rounded-2xl overflow-hidden bg-[#F1F5F9] dark:bg-[#0F172A] border border-[var(--border-hairline)]`}
+            }`}
           >
-            {!imgError ? (
-              <img
-                src={card.imageUrl}
-                alt={`Ảnh chụp ${card.word}`}
-                referrerPolicy="no-referrer"
-                onError={() => setImgError(true)}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-[#64748B] dark:text-[#94A3B8] text-[16px]">
-                {card.word}
-              </div>
-            )}
+            <img
+              src={card.imageUrl}
+              alt={`Ảnh gốc vừa chụp của ${card.word}`}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </div>
         </div>
         <div className={compactLayout ? 'space-y-4' : 'md:col-span-7 space-y-4'}>

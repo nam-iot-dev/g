@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, Cloud, CloudOff, LogIn, LogOut, Smartphone, Sparkles, Trash2 } from 'lucide-react';
+import { Bell, Camera, ChevronDown, Cloud, CloudOff, LogIn, LogOut, Minus, Plus, Smartphone, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type {
   AppSettings,
@@ -7,6 +7,14 @@ import type {
   SpeechSpeed,
   ThemeMode,
 } from '../types/card';
+import {
+  DEFAULT_MAX_SCENE_OBJECTS,
+  MAX_SCENE_OBJECTS_MAX,
+  MAX_SCENE_OBJECTS_MIN,
+  SCENE_OBJECT_PRESETS,
+  clampMaxSceneObjects,
+  writeStoredMaxSceneObjects,
+} from '../utils/sceneConfig';
 import type { AuthUserSummary } from './BottomTabBar';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -264,6 +272,86 @@ export function SettingsTab({
               className="min-h-[40px] px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-[#F1F5F9] text-[14px] tabular-nums [color-scheme:light] dark:[color-scheme:dark]"
             />
           </div>
+        </div>
+      </div>
+
+      {/* Group 1.5: Camera & Scene Capture */}
+      <div className="studio-card rounded-3xl shadow-sm overflow-hidden divide-y divide-[var(--border-hairline)]">
+        <div className="p-5 sm:p-6 space-y-3">
+          <div className="space-y-0.5">
+            <h2 className="text-[15px] font-bold text-[#0F172A] dark:text-[#F1F5F9] flex items-center gap-2">
+              <Camera className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" aria-hidden="true" />
+              <span>Số từ tối đa mỗi lần chụp cảnh</span>
+            </h2>
+            <p className="text-[13.5px] text-[#64748B] dark:text-[#94A3B8]">
+              Chọn số đồ vật tối đa mà AI sẽ khoanh và nhận diện trong mỗi bức ảnh (từ 1 đến 8 từ).
+            </p>
+          </div>
+          {(() => {
+            const currentMax = clampMaxSceneObjects(
+              settings.maxSceneObjects ?? DEFAULT_MAX_SCENE_OBJECTS,
+            );
+            const setMax = (nextVal: number) => {
+              const clamped = clampMaxSceneObjects(nextVal);
+              writeStoredMaxSceneObjects(clamped);
+              onUpdateSettings({ ...settings, maxSceneObjects: clamped });
+            };
+            return (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap gap-2">
+                  {SCENE_OBJECT_PRESETS.map((preset) => {
+                    const active = currentMax === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setMax(preset)}
+                        className={`min-h-[40px] min-w-[60px] px-3.5 py-2 rounded-xl text-[14px] font-semibold tabular-nums cursor-pointer transition-colors ${
+                          active
+                            ? 'bg-[#2563EB] text-white'
+                            : 'border border-[var(--border-hairline)] text-[#0F172A] dark:text-[#F1F5F9] hover:border-[#2563EB]'
+                        }`}
+                      >
+                        {preset} từ
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  role="group"
+                  aria-label="Chỉnh chi tiết số từ tối đa"
+                  className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--border-hairline)] bg-[#F8FAFC] dark:bg-[#0F172A]"
+                >
+                  <button
+                    type="button"
+                    disabled={currentMax <= MAX_SCENE_OBJECTS_MIN}
+                    onClick={() => setMax(currentMax - 1)}
+                    aria-label="Giảm số từ tối đa"
+                    className="w-8 h-8 rounded-lg hover:bg-white dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Minus className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                  <span
+                    data-testid="settings-max-objects-value"
+                    className="min-w-[44px] text-center text-[14px] font-bold tabular-nums text-[#2563EB] dark:text-[#60A5FA]"
+                  >
+                    {currentMax} từ
+                  </span>
+                  <button
+                    type="button"
+                    disabled={currentMax >= MAX_SCENE_OBJECTS_MAX}
+                    onClick={() => setMax(currentMax + 1)}
+                    aria-label="Tăng số từ tối đa"
+                    className="w-8 h-8 rounded-lg hover:bg-white dark:hover:bg-[#1E293B] text-[#0F172A] dark:text-[#F1F5F9] disabled:opacity-35 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
