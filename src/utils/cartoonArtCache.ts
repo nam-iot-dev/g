@@ -77,7 +77,8 @@ export async function fetchCartoonSvg(
   const existing = inFlightRequests.get(key);
   if (existing && !force) return existing;
 
-  const req = (async () => {
+  let req: Promise<string | null>;
+  req = (async () => {
     try {
       const resp = await fetch('/api/cartoon-svg', {
         method: 'POST',
@@ -106,14 +107,15 @@ export async function fetchCartoonSvg(
       return clean;
     } catch {
       return null;
-    } finally {
-      if (inFlightRequests.get(key) === req) {
-        inFlightRequests.delete(key);
-      }
     }
   })();
 
   inFlightRequests.set(key, req);
+  void req.finally(() => {
+    if (inFlightRequests.get(key) === req) {
+      inFlightRequests.delete(key);
+    }
+  });
   return req;
 }
 

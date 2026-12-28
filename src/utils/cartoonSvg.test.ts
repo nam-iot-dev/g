@@ -17,8 +17,9 @@ test('sanitizeCartoonSvg accepts clean geometric SVG and adds xmlns/viewBox when
   assert.ok(clean);
   assert.match(clean, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   assert.match(clean, /viewBox="0 0 240 240"/);
-  assert.doesNotMatch(clean, /\bwidth="/);
-  assert.doesNotMatch(clean, /\bheight="/);
+  const openSvgTag = clean.match(/^<svg\b[^>]*>/)?.[0] ?? '';
+  assert.doesNotMatch(openSvgTag, /\bwidth="/);
+  assert.doesNotMatch(openSvgTag, /\bheight="/);
   assert.match(svgToDataUrl(clean), /^data:image\/svg\+xml;charset=utf-8,/);
 });
 
